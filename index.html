@@ -442,9 +442,8 @@ const PERM_DEF=[
  ["🔐 Sistema",[["es_admin_sistema","Administrador (acceso total)"]]]
 ];
 let _us={};
-async function vAjustes(m){
-  if(!perms.es_admin_sistema){$("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="card soon"><p>Solo los administradores pueden gestionar usuarios y permisos.</p></div>';return}
-  $("main").innerHTML='<h2>⚙️ Ajustes — Usuarios y permisos</h2><div class="card"><button class="btn" id="un" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo usuario</button></div><div class="est" id="us"></div><div id="ur"></div>';
+async function ajUsuarios(box){
+  box.innerHTML='<div class="card"><button class="btn" id="un" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo usuario</button></div><div class="est" id="us"></div><div id="ur"></div>';
   $("un").onclick=()=>editarUsuario(null);
   window._uGo=async()=>{
     _usuarios=null;$("us").textContent="Cargando…";
@@ -457,6 +456,80 @@ async function vAjustes(m){
   };
   window._uGo();
 }
+/* ---------- AJUSTES (pestañas) ---------- */
+async function cfgGet(keys){
+  const r=await fetch(SB+"/rest/v1/rpc/caudi_config_get",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,p_keys:keys})});
+  if(!r.ok)throw new Error("HTTP "+r.status);const o={};(await r.json()).forEach(x=>o[x.key]=x.value);return o;
+}
+async function cfgSet(key,value){return escribir("config","upsert",key,{value})}
+async function vAjustes(m){
+  if(!perms.es_admin_sistema){$("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="card soon"><p>Solo los administradores pueden gestionar los ajustes.</p></div>';return}
+  const tabs=[["usr","👥 Usuarios",ajUsuarios],["bar","🏘️ Barrios",ajBarrios],["pla","📄 Plantillas Word",ajPlantillas],["con","🔢 Consecutivos",ajConsec],["cor","📧 Correo y QR",ajCorreo]];
+  $("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="acts" id="ajt" style="flex-wrap:wrap;margin-bottom:12px">'+tabs.map(t=>'<button class="btn sec" data-t="'+t[0]+'">'+t[1]+'</button>').join("")+'</div><div id="ajc"></div>';
+  const go=id=>{document.querySelectorAll("#ajt .btn").forEach(b=>{b.classList.toggle("sec",b.dataset.t!==id)});const t=tabs.find(x=>x[0]===id);t[2]($("ajc"))};
+  document.querySelectorAll("#ajt .btn").forEach(b=>b.onclick=()=>go(b.dataset.t));
+  go("usr");
+}
+/* --- Barrios --- */
+async function ajBarrios(box){
+  box.innerHTML='<div class="est">Cargando…</div>';
+  let lista;try{lista=((await cfgGet(["barrios"])).barrios||{}).lista||[]}catch(e){box.innerHTML='<div class="est">Error: '+esc(e.message)+'</div>';return}
+  lista=[...new Set(lista)];
+  const guardar=async()=>{lista.sort();await cfgSet("barrios",{lista});_barrios=lista};
+  const pintar=()=>{
+    box.innerHTML='<div class="card"><b>Crear barrio</b><div class="row" style="margin-top:8px"><input id="bc" placeholder="Código (ej: 048)" style="max-width:140px"><input id="bn" placeholder="NOMBRE DEL BARRIO" style="text-transform:uppercase"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="bs" style="width:auto"> Tiene sector</label><button class="btn" id="bk">➕ Crear</button></div><div class="est">Los barrios con sector (como Las Malvinas) piden el número de sector al emitir el certificado.</div><div class="est" id="be" style="color:#b91c1c"></div></div>'
+    +'<div class="card tablewrap"><div class="est">'+lista.length+' barrios</div><table><thead><tr><th>Barrio</th><th></th></tr></thead><tbody>'+lista.map((b,i)=>'<tr><td>'+esc(b)+'</td><td style="white-space:nowrap"><button class="btn sec" style="padding:6px 12px;font-size:12px" data-e="'+i+'">✏️ Editar</button> <button class="btn sec" style="padding:6px 12px;font-size:12px;color:#b91c1c" data-d="'+i+'">🗑️ Borrar</button></td></tr>').join("")+'</tbody></table></div>';
+    $("bk").onclick=async()=>{const c=$("bc").value.trim(),n=$("bn").value.trim().toUpperCase();if(!c||!n){$("be").textContent="Escriba código y nombre.";return}
+      const e=c+" - "+n+($("bs").checked?" [S]":"");if(lista.includes(e)){$("be").textContent="Ese barrio ya existe.";return}
+      try{lista.push(e);await guardar();toast("Barrio creado",true);pintar()}catch(x){$("be").textContent="Error: "+x.message}};
+    box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const old=lista[+b.dataset.e];const p=old.split(" - ");const cod=p[0],nom=p.slice(1).join(" - ").replace(" [S]","");
+      modal('<h3>✏️ Editar barrio</h3><label>Código</label><input id="ec" value="'+esc(cod)+'"><label>Nombre</label><input id="en2" value="'+esc(nom)+'" style="text-transform:uppercase"><label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="es2" style="width:auto" '+(old.includes("[S]")?"checked":"")+'> Tiene sector</label><div class="est" id="eer" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="eok">Guardar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+      $("eok").onclick=async()=>{const c=$("ec").value.trim(),n=$("en2").value.trim().toUpperCase();if(!c||!n){$("eer").textContent="Complete código y nombre";return}
+        try{const i=lista.indexOf(old);lista[i]=c+" - "+n+($("es2").checked?" [S]":"");await guardar();closeModal();toast("Barrio actualizado",true);pintar()}catch(x){$("eer").textContent=x.message}}});
+    box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const old=lista[+b.dataset.d];if(!confirm("¿Borrar el barrio "+old+"?"))return;
+      try{lista.splice(+b.dataset.d,1);await guardar();toast("Barrio borrado",true);pintar()}catch(x){toast("Error: "+x.message)}});
+  };
+  pintar();
+}
+/* --- Plantillas --- */
+const PLANTILLAS=[["residencial","Estratificación — Residencial"],["comercial","Estratificación — Comercial"],["rural","Estratificación — Rural 🌄"]];
+async function ajPlantillas(box){
+  box.innerHTML='<div class="est">Cargando…</div>';
+  let cfg;try{cfg=await cfgGet(PLANTILLAS.map(p=>"templates_"+p[0]))}catch(e){box.innerHTML='<div class="est">Error: '+esc(e.message)+'</div>';return}
+  box.innerHTML='<div class="card"><div class="est">Suba el archivo Word (.docx) con el formato del certificado. Se usa en el siguiente certificado que se emita. Conserve las mismas marcas de texto que tiene la plantilla actual: descargue la actual y edítela como base.</div></div>'
+  +PLANTILLAS.map(([k,t])=>{const v=cfg["templates_"+k];return '<div class="card"><b>'+t+'</b><div class="est">'+(v&&v.base64?'Plantilla actual: <b>'+esc(v.name||"sin nombre")+'</b> ('+Math.round(v.base64.length*0.75/1024)+' KB)':'<span style="color:#b45309">Sin plantilla cargada</span>')+'</div><div class="acts"><button class="btn" data-up="'+k+'">⬆️ Subir .docx</button>'+(v&&v.base64?'<button class="btn sec" data-dl="'+k+'">⬇️ Descargar actual</button>':'')+'</div></div>'}).join("")
+  +'<input type="file" id="pfi" accept=".docx" class="hidden">';
+  let cur=null;
+  box.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{cur=b.dataset.up;$("pfi").value="";$("pfi").click()});
+  $("pfi").onchange=()=>{const f=$("pfi").files[0];if(!f)return;if(!/\.docx$/i.test(f.name)){toast("Debe ser un archivo .docx");return}
+    if(f.size>8*1024*1024){toast("El archivo es muy grande (máx. 8 MB)");return}
+    if(!confirm("¿Reemplazar la plantilla "+cur+" por «"+f.name+"»?"))return;
+    const rd=new FileReader();rd.onload=async()=>{try{const b64=String(rd.result).split(",")[1];await cfgSet("templates_"+cur,{name:f.name,base64:b64});toast("Plantilla actualizada",true);ajPlantillas(box)}catch(e){toast("Error: "+e.message)}};rd.readAsDataURL(f)};
+  box.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>{const v=cfg["templates_"+b.dataset.dl];const bin=atob(v.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([u],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));a.download=v.name||("plantilla_"+b.dataset.dl+".docx");a.click()});
+}
+/* --- Consecutivos + Correo/QR (settings) --- */
+async function ajSettings(){return (await cfgGet(["settings"])).settings||{}}
+async function ajConsec(box){
+  box.innerHTML='<div class="est">Cargando…</div>';let s;try{s=await ajSettings()}catch(e){box.innerHTML='<div class="est">Error: '+esc(e.message)+'</div>';return}
+  box.innerHTML='<div class="card" style="max-width:520px"><b>Control de consecutivos</b><div class="est">Es el número que tendrá el PRÓXIMO certificado. Cámbielo solo si necesita corregir la numeración.</div><label class="lb">Siguiente Residencial (y Rural)</label><input id="cr" type="number" min="1" value="'+esc(s.nextConsecutivoResidencial??"")+'"><label class="lb">Siguiente Comercial</label><input id="cc" type="number" min="1" value="'+esc(s.nextConsecutivoComercial??"")+'"><div class="est" id="ce" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="cg">Guardar consecutivos</button></div></div>';
+  document.querySelectorAll(".lb").forEach(l=>{l.style.cssText="font-size:12px;font-weight:700;color:var(--muted);display:block;margin:12px 0 4px"});
+  $("cg").onclick=async()=>{const r=parseInt($("cr").value),c=parseInt($("cc").value);if(!(r>0)||!(c>0)){$("ce").textContent="Escriba números válidos.";return}
+    if(!confirm("¿Cambiar el siguiente consecutivo a Residencial "+r+" y Comercial "+c+"?"))return;
+    try{const cur=await ajSettings();cur.nextConsecutivoResidencial=r;cur.nextConsecutivoComercial=c;await cfgSet("settings",cur);toast("Consecutivos guardados",true)}catch(e){$("ce").textContent="Error: "+e.message}};
+}
+async function ajCorreo(box){
+  box.innerHTML='<div class="est">Cargando…</div>';let s;try{s=await ajSettings()}catch(e){box.innerHTML='<div class="est">Error: '+esc(e.message)+'</div>';return}
+  const f=(id,l,v,t)=>'<label class="lb">'+l+'</label><input id="'+id+'" type="'+(t||"text")+'" value="'+esc(v??"")+'" autocomplete="off">';
+  box.innerHTML='<div class="card" style="max-width:560px"><b>Datos generales</b>'+f("sm","Municipio / entidad (aparece en correos)",s.municipio)+f("sv","URL base de verificación del QR",s.verify_url_base)
+  +'<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="sq" style="width:auto" '+(s.qr_enabled?"checked":"")+'> Incluir código QR de verificación en el certificado</label></div>'
+  +'<div class="card" style="max-width:560px"><b>📧 Notificación por correo (SMTP)</b><div class="est">Para enviar el aviso al ciudadano desde la app de escritorio. El envío desde la web usa el servidor de correo (ver guía de activación).</div>'+f("sh","Servidor SMTP",s.smtp_host)+f("sp","Puerto",s.smtp_port)+f("su","Usuario",s.smtp_user)+f("sf","Remitente (From)",s.smtp_from)
+  +'<label class="lb">Contraseña (déjela vacía para no cambiarla)</label><input id="sw" type="password" autocomplete="new-password" placeholder="'+(s.smtp_pass?"•••••••• (guardada)":"")+'"></div><div class="est" id="se" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="sg">Guardar</button></div>';
+  document.querySelectorAll(".lb").forEach(l=>{l.style.cssText="font-size:12px;font-weight:700;color:var(--muted);display:block;margin:12px 0 4px"});
+  $("sg").onclick=async()=>{try{const cur=await ajSettings();Object.assign(cur,{municipio:$("sm").value.trim(),verify_url_base:$("sv").value.trim(),qr_enabled:$("sq").checked,smtp_host:$("sh").value.trim(),smtp_port:$("sp").value.trim(),smtp_user:$("su").value.trim(),smtp_from:$("sf").value.trim()});if($("sw").value)cur.smtp_pass=$("sw").value;
+    await cfgSet("settings",cur);$("sw").value="";toast("Ajustes guardados",true)}catch(e){$("se").textContent="Error: "+e.message}};
+}
+
 function editarUsuario(un){
   const nuevo=!un,u=nuevo?{permisos:{},extra:{}}:_us[un],esAdmin=un==="admin";
   const chk=PERM_DEF.map(([t,items])=>'<div style="font-weight:800;color:var(--azul-osc);margin:12px 0 4px;font-size:13px">'+t+'</div>'+items.map(([k,l])=>'<label style="display:flex;gap:8px;align-items:center;margin:3px 0;font-weight:500;color:var(--texto)"><input type="checkbox" style="width:auto" data-k="'+k+'" '+((esAdmin||(u.permisos||{})[k])?"checked":"")+(esAdmin?" disabled":"")+'> '+l+'</label>').join("")).join("");
@@ -569,7 +642,7 @@ async function vEmitir(m){
   +'<label class="lb">Radicado (opcional — trae los datos del solicitante)</label><div class="row"><input id="er" placeholder="Ej: V-2026-00012"><button class="btn sec" id="erb">Buscar</button></div><div class="est" id="erm"></div>'
   +'<label class="lb">Nombre del titular *</label><input id="en" style="text-transform:uppercase">'
   +'<div class="row"><div><label class="lb">Tipo de documento</label><select id="et"><option>Cédula de Ciudadanía</option><option>NIT</option><option>Cédula Extranjería</option></select></div><div><label class="lb">Número *</label><input id="ed" inputmode="numeric"></div></div>'
-  +'<label class="lb">Predio</label><div class="row"><select id="em"><option value="cat">Cédula catastral</option><option value="mat">Matrícula inmobiliaria</option></select><input id="ep" inputmode="numeric" placeholder="25 dígitos de la ficha catastral"></div><div class="est" id="epm"></div>'
+  +'<label class="lb">Predio</label><div class="row"><select id="em"><option value="cat">Cédula catastral</option><option value="mat">Matrícula inmobiliaria</option></select><input id="ep" inputmode="numeric" placeholder="25 dígitos de la ficha catastral" class="hidden"></div><div id="ecw" style="margin-top:8px"></div><div class="est" id="epm"></div>'
   +'<label class="lb">Barrio *</label><select id="eb"><option value="">— Seleccione —</option>'+bar.map(b=>'<option>'+esc(b)+'</option>').join("")+'</select>'
   +'<div id="esw" class="hidden"><label class="lb">Sector</label><input id="es" placeholder="Ej: 3"></div>'
   +'<label class="lb">Dirección *</label><input id="edr" style="text-transform:uppercase">'
@@ -604,7 +677,21 @@ async function vEmitir(m){
       else $("epm").innerHTML='<span style="color:#b45309">Predio no encontrado — complete a mano'+(b?' · Barrio '+esc(b):'')+'</span>';
     }catch(e){$("epm").textContent="Error: "+e.message}
   });
-  $("em").onchange=()=>{$("ep").placeholder=$("em").value==="cat"?"25 dígitos de la ficha catastral":"Número de matrícula";$("ep").value="";$("epm").textContent="";ult=""};
+  const NAMES=["Sect","Corr","Bar","Manz","Pred","Edif","Unid"];
+  const cw=$("ecw");
+  cw.innerHTML='<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px"><b style="color:#334155;padding-bottom:8px">05-154-</b>'+CED_LENS.map((L,gi)=>'<div><div style="font-size:9px;color:#64748b;font-weight:700;text-align:center">'+NAMES[gi]+'</div><div style="display:flex;gap:2px">'+Array.from({length:L},()=>'<input class="cb" inputmode="numeric" maxlength="1" style="width:26px;height:34px;padding:0;text-align:center;font-weight:700;font-size:15px">').join("")+'</div></div>'+(gi<6?'<b style="color:#cbd5e1;padding-bottom:8px">-</b>':'')).join("")+'<button type="button" class="btn sec" id="ecp" style="padding:6px 12px;font-size:12px">📋 Pegar</button><button type="button" class="btn sec" id="ecl" style="padding:6px 12px;font-size:12px">Limpiar</button></div>';
+  const cbs=[...cw.querySelectorAll(".cb")];
+  const sync=()=>{$("ep").value=cbs.map(x=>x.value).join("");$("ep").dispatchEvent(new Event("input"))};
+  const fill=txt=>{let d=String(txt).replace(/\D/g,"");if(d.length>25&&d.startsWith("05154"))d=d.slice(5);d=d.slice(0,25);cbs.forEach((x,i)=>x.value=d[i]||"");sync();(cbs[Math.min(d.length,24)]).focus()};
+  cbs.forEach((x,i)=>{
+    x.addEventListener("input",()=>{x.value=x.value.replace(/\D/g,"").slice(-1);sync();if(x.value&&cbs[i+1])cbs[i+1].focus()});
+    x.addEventListener("keydown",e=>{if(e.key==="Backspace"&&!x.value&&cbs[i-1]){cbs[i-1].focus();cbs[i-1].value="";sync();e.preventDefault()}else if(e.key==="ArrowLeft"&&cbs[i-1])cbs[i-1].focus();else if(e.key==="ArrowRight"&&cbs[i+1])cbs[i+1].focus()});
+    x.addEventListener("paste",e=>{e.preventDefault();fill((e.clipboardData||window.clipboardData).getData("text"))});
+    x.addEventListener("focus",()=>x.select());
+  });
+  $("ecp").onclick=async()=>{try{fill(await navigator.clipboard.readText())}catch(_){toast("Pegue con Ctrl+V dentro de una casilla")}};
+  $("ecl").onclick=()=>{cbs.forEach(x=>x.value="");sync();cbs[0].focus()};
+  $("em").onchange=()=>{const cat=$("em").value==="cat";$("ecw").classList.toggle("hidden",!cat);$("ep").classList.toggle("hidden",cat);$("ep").placeholder=cat?"25 dígitos de la ficha catastral":"Número de matrícula";$("ep").value="";cbs.forEach(x=>x.value="");$("epm").textContent="";ult=""};
   $("eg").onclick=async()=>{
     const er=$("eerr2");er.textContent="";$("eres").innerHTML="";
     if(!EMISOR_URL){er.textContent="El servidor de emisión no está configurado todavía.";return}
