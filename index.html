@@ -377,6 +377,10 @@ function verRad(id){
   const b=[];
   if(perms.acc_asignar)b.push('<button class="btn" onclick="asignarVis(\''+esc(id)+'\')">👷 Asignar visita</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="cambiarEstado(\''+esc(id)+'\')">🔄 Cambiar estado</button>');
+  if(r.estado==="VISITA_REALIZADA"&&perms.acc_generar_pdf)b.push('<button class="btn" style="background:#7c3aed" onclick="flujoCert(\''+esc(id)+'\',\'elab\')">▶ Iniciar elaboración del certificado</button>');
+  if(r.estado==="EN_ELABORACION"&&perms.acc_generar_pdf)b.push('<button class="btn" style="background:#7c3aed" onclick="flujoCert(\''+esc(id)+'\',\'firma\')">📨 Enviar a firma</button>');
+  if(r.estado==="PENDIENTE_FIRMA"&&perms.acc_marcar_firmado)b.push('<button class="btn" style="background:#059669" onclick="flujoCert(\''+esc(id)+'\',\'firmado\')">✍️ Marcar como firmado</button>');
+  if(["EN_ELABORACION","PENDIENTE_FIRMA","RESUELTO"].includes(r.estado)&&perms.acc_editar_certificado)b.push('<button class="btn sec" onclick="flujoCert(\''+esc(id)+'\',\'rehacer\')">🔁 Rehacer certificado</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="editarRad(\''+esc(id)+'\')">✏️ Editar datos</button>');
   if(tieneVisita(r))b.push('<button class="btn sec" onclick="verVisita(\''+esc(id)+'\')">📷 Detalle de visita</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="subirPdfRad(\''+esc(id)+'\',\'entrada\')">📥 '+(r.pdf_entrada?'Reemplazar':'Subir')+' PDF entrada</button>');
@@ -386,6 +390,15 @@ function verRad(id){
    +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
    +'<div class="acts">'+(r.pdf_entrada?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_entrada)+'">📎 PDF entrada</a>':'')+(r.pdf_respuesta?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_respuesta)+'">📎 PDF respuesta</a>':'')+b.join("")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
    +(aud?'<div style="margin-top:14px"><b style="font-size:12px;color:var(--muted)">HISTORIAL</b>'+aud+'</div>':""));
+}
+async function flujoCert(id,paso){
+  const r=_rad[id];if(!r)return;
+  const T={elab:["EN_ELABORACION","ELABORACION_INICIADA","Inicia elaboración del certificado",{fecha_elaboracion:ahora()},"¿Iniciar la elaboración del certificado?"],
+    firma:["PENDIENTE_FIRMA","ENVIADO_A_FIRMA","Certificado enviado a firma",{},"¿Marcar como enviado a firma?"],
+    firmado:["RESUELTO","CERTIFICADO_FIRMADO","Certificado firmado",{fecha_firma:ahora()},"¿Marcar el certificado como FIRMADO? El radicado quedará RESUELTO."],
+    rehacer:["VISITA_REALIZADA","CERTIFICADO_REHECHO","Se devuelve para rehacer el certificado",{pdf_respuesta:"",fecha_elaboracion:"",fecha_firma:""},"¿Devolver el radicado a VISITA REALIZADA para rehacer el certificado? Se borra el PDF de respuesta."]}[paso];
+  if(!confirm(T[4]))return;
+  try{await auditar(r,T[1],T[2],{estado:T[0],...T[3]});closeModal();toast("Estado actualizado: "+T[0],true);window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}
 }
 async function auditar(r,accion,detalle,cols){
   const aud=[...(r.auditoria||[]),{ts:new Date().toISOString(),accion,usuario:USER.username,detalle}];
