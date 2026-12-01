@@ -109,6 +109,8 @@ tr:hover td{background:#f8fafc}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const SB="https://hvmpfvjoxtyaaciyzbel.supabase.co";
 // URL del servidor que genera el PDF (se completa al publicar el servicio caudi_emisor)
@@ -303,7 +305,7 @@ async function listarUsuarios(){
   const r=await fetch(SB+"/rest/v1/rpc/caudi_listar_usuarios",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h})});
   if(!r.ok)throw new Error("No se pudo cargar usuarios");return _usuarios=await r.json();
 }
-const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria";
+const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria,fotos_visita,notas_visita,visita_recibida_por,intentos_contacto";
 function vVentanilla(m){
   $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button></div></div><div class="est" id="vs"></div><div id="vr"></div>';
   const go=async()=>{
@@ -327,6 +329,10 @@ function verRad(id){
   const b=[];
   if(perms.acc_asignar)b.push('<button class="btn" onclick="asignarVis(\''+esc(id)+'\')">👷 Asignar visita</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="cambiarEstado(\''+esc(id)+'\')">🔄 Cambiar estado</button>');
+  if(perms.acc_editar)b.push('<button class="btn sec" onclick="editarRad(\''+esc(id)+'\')">✏️ Editar datos</button>');
+  if(tieneVisita(r))b.push('<button class="btn sec" onclick="verVisita(\''+esc(id)+'\')">📷 Detalle de visita</button>');
+  if(perms.acc_editar)b.push('<button class="btn sec" onclick="subirPdfRad(\''+esc(id)+'\',\'entrada\')">📥 '+(r.pdf_entrada?'Reemplazar':'Subir')+' PDF entrada</button>');
+  if(perms.acc_editar)b.push('<button class="btn" style="background:#059669" onclick="subirPdfRad(\''+esc(id)+'\',\'respuesta\')">✅ Responder / completar con PDF</button>');
   if(perms.acc_borrar)b.push('<button class="btn" style="background:#dc2626" onclick="borrarRad(\''+esc(id)+'\')">🗑️ Eliminar</button>');
   modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+kv("Registrado por",r.registrado_por)
    +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
@@ -357,7 +363,7 @@ async function borrarRad(id){
 }
 function nuevoRad(){
   const hoy=new Date().toISOString().slice(0,10),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
-  modal('<h3>➕ Nuevo radicado</h3>'+F("nr","N° Radicado *")+F("nf","Fecha radicación física",'type="date" value="'+hoy+'"')+F("nm","Remitente *",'style="text-transform:uppercase"')+F("nc","Cédula",'inputmode="numeric"')+F("nt","Teléfono",'inputmode="tel"')+F("nt2","Teléfono 2",'inputmode="tel"')+F("ne","Email",'inputmode="email"')+F("nd","Dirección",'style="text-transform:uppercase"')+'<label>Proceso destino</label><select id="np">'+["Estratificación","Secretaría de Planeación","Servicios Públicos","Otro"].map(o=>'<option>'+o+'</option>').join("")+'</select>'+F("nre","Responsable")+'<label>Asunto</label><textarea id="na" rows="3"></textarea><div class="est" id="nerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="nb">Guardar radicado</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  modal('<h3>➕ Nuevo radicado</h3>'+F("nr","N° Radicado *")+F("nf","Fecha radicación física",'type="date" value="'+hoy+'"')+F("nm","Remitente *",'style="text-transform:uppercase"')+F("nc","Cédula",'inputmode="numeric"')+F("nt","Teléfono",'inputmode="tel"')+F("nt2","Teléfono 2",'inputmode="tel"')+F("ne","Email",'inputmode="email"')+F("nd","Dirección",'style="text-transform:uppercase"')+'<label>Proceso destino</label><select id="np">'+["Estratificación","Secretaría de Planeación","Servicios Públicos","Otro"].map(o=>'<option>'+o+'</option>').join("")+'</select>'+F("nre","Responsable")+'<label>Asunto</label><textarea id="na" rows="3"></textarea><label>PDF de entrada (opcional)</label><input type="file" id="npdf" accept="application/pdf,image/*"><div class="est" id="nerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="nb">Guardar radicado</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
   $("nb").onclick=async()=>{
     const rad=$("nr").value.trim(),rem=$("nm").value.trim().toUpperCase();
     if(!rad||!rem){$("nerr").textContent="Radicado y remitente son obligatorios";return}
@@ -367,7 +373,9 @@ function nuevoRad(){
       const ex=await get("radicados?select=id&id=eq."+encodeURIComponent(sanId(rad))+"&limit=1");
       if(ex.data.length){$("nerr").textContent="Ese radicado ya existe";$("nb").disabled=false;$("nb").textContent="Guardar radicado";return}
       const f=$("nf").value;
-      await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
+      let pdfE="";const nf0=$("npdf").files[0];
+      if(nf0){$("nb").textContent="Subiendo PDF…";pdfE=await subirCloudinary(nf0,"caudi/radicados/entradas/"+sanId(rad),"entrada")}
+      await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),estado:"PENDIENTE",pdf_entrada:pdfE,pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
       closeModal();window._vGo();
     }catch(e){$("nerr").textContent="No se pudo guardar: "+e.message;$("nb").disabled=false;$("nb").textContent="Guardar radicado"}
   };
@@ -387,7 +395,8 @@ function barrioDeCodigo(cod,lista){
 }
 let _pre={};
 function vPredios(m){
-  $("main").innerHTML='<h2>🏘️ Predios estratificados (DANE)</h2><div class="card"><div class="row"><input id="pq" placeholder="Código catastral (completo o parte) o dirección…"><button class="btn" id="pb">Buscar</button><button class="btn" id="pn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Incluir predio</button></div><div class="est" id="pt"></div></div><div class="est" id="ps"></div><div id="pr"></div>';
+  $("main").innerHTML='<h2>🏘️ Predios estratificados (DANE)</h2><div class="card"><div class="row"><input id="pq" placeholder="Código catastral (completo o parte) o dirección…"><button class="btn" id="pb">Buscar</button><button class="btn" id="pn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Incluir predio</button>'+(perms.acc_predios?'<button class="btn sec" id="pimp">📥 Importar Excel DANE</button>':'')+'<button class="btn sec" id="pexp">📤 Exportar Excel</button></div><div class="est" id="pt"></div><input type="file" id="pfile" accept=".xlsx,.xlsm,.xls" class="hidden"></div><div class="est" id="ps"></div><div id="pr"></div>';
+  setTimeout(()=>{const bi=$("pimp"),be=$("pexp");if(bi)bi.onclick=()=>$("pfile").click();if($("pfile"))$("pfile").onchange=importarDane;if(be)be.onclick=exportarDane},0);
   get("predios?select=predio&limit=1",true).then(r=>{$("pt").textContent=(r.total!=null?r.total.toLocaleString("es-CO"):"?")+" predios en la base"}).catch(()=>{});
   const go=async()=>{
     const t=$("pq").value.trim();
@@ -522,8 +531,9 @@ function verSol(rp){
   const pend=x.estado==="PENDIENTE"||x.estado==="CORREGIDA";
   modal('<h3>📥 '+esc(x.radicado_portal)+' '+solB(x.estado)+'</h3>'+kv("Ciudadano",x.nombre)+kv("Cédula",x.cedula)+kv("Teléfono",[x.telefono,x.telefono2].filter(Boolean).join(" / "))+kv("Email",x.email)+kv("Dirección",x.direccion)+kv("Barrio",x.barrio)+kv("Matrícula",x.matricula)+kv("Tipo doc. predio",x.doc_predio_tipo)+kv("Radicado interno",x.radicado_interno)+kv("Motivo rechazo",x.motivo_rechazo)+kv("Revisado por",x.revisado_por)
    +'<div class="acts">'+lk("📎 Doc. del predio",x.doc_predio_url)+lk("🪪 Cédula",x.doc_cedula_url)+fotos+'</div>'
+   +(urlsExpediente(x).length?'<div class="acts"><button class="btn sec" id="bexp" onclick="botonExpediente(\''+esc(rp)+'\')">📚 Unir expediente (PDF)</button></div>':'')
    +'<div class="acts">'+(pend?'<button class="btn" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="resolverSol(\''+esc(rp)+'\',\'aprobar\')">✅ Aprobar</button><button class="btn" style="background:#dc2626" onclick="rechazarSol(\''+esc(rp)+'\')">✖ Rechazar</button>':'')+(perms.acc_portal_eliminar?'<button class="btn sec" onclick="resolverSol(\''+esc(rp)+'\',\'eliminar\')">🗑️ Eliminar</button>':'')+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
-   +'<div class="est" style="margin-top:10px">Nota: la web aún no envía el correo al ciudadano. Avísele por teléfono o use la app de escritorio.</div>');
+   +'<div class="est" style="margin-top:10px">✉️ Al aprobar o rechazar se intenta avisar al ciudadano por correo. Si el envío de correos no está configurado, la web se lo indicará para que lo avise por teléfono.</div>');
 }
 function rechazarSol(rp){
   modal('<h3>✖ Rechazar '+esc(rp)+'</h3><label>Motivo</label><select id="sm">'+MOTIVOS.map(m=>'<option>'+esc(m)+'</option>').join("")+'</select><div class="acts"><button class="btn" style="background:#dc2626" id="smb">Rechazar</button><button class="btn sec" onclick="verSol(\''+esc(rp)+'\')">Volver</button></div>');
@@ -533,7 +543,10 @@ async function resolverSol(rp,accion,motivo){
   const x=_sol[rp];
   const msg={aprobar:"¿Aprobar la solicitud "+rp+" de "+(x.nombre||"")+"?\nSe creará el radicado "+rp+" en Ventanilla.",eliminar:"¿Eliminar definitivamente la solicitud "+rp+"?\nNo se puede deshacer.",rechazar:null}[accion];
   if(msg&&!confirm(msg))return;
-  try{await rpcAut("caudi_portal_resolver",{p_rp:rp,p_accion:accion,p_motivo:motivo||""});closeModal();window._sGo()}
+  try{await rpcAut("caudi_portal_resolver",{p_rp:rp,p_accion:accion,p_motivo:motivo||""});
+    if(accion==="aprobar"){try{await generarExpediente(rp,true)}catch(e){console.warn("Expediente no generado",e)}}
+    closeModal();window._sGo();
+    if(accion==="aprobar"||accion==="rechazar")avisarCiudadano(rp,accion==="aprobar"?"aprobada":"rechazada",motivo,x)}
   catch(e){alert("No se pudo completar: "+e.message)}
 }
 
@@ -614,7 +627,7 @@ function vMapa(m){
 
 /* ---------- DASHBOARD ---------- */
 async function cnt(f){const r=await get("history?select=consecutivo"+(f?"&"+f:"")+"&limit=1",true);return r.total??0}
-async function vDashboard(m){
+async function vDashboardBase(m){
   $("main").innerHTML='<h2>📊 Dashboard</h2><div class="kpis" id="k"><div class="est">Calculando…</div></div><div class="card" id="dm"></div>';
   try{
     const y=new Date().getFullYear(),mo=String(new Date().getMonth()+1).padStart(2,"0");
@@ -663,6 +676,270 @@ document.addEventListener("click",e=>{
   }
 },true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrarVisor()});
+
+/* ===== Ventanilla: subir PDFs, responder, editar ===== */
+const CLD_CLOUD="dsv6yewzd",CLD_PRESET="caudi_unsigned";
+async function subirCloudinary(file,carpeta,publicId){
+  if(!file)throw new Error("Seleccione un archivo");
+  if(file.size>15*1024*1024)throw new Error("El archivo supera 15 MB");
+  const fd=new FormData();fd.append("file",file);fd.append("upload_preset",CLD_PRESET);fd.append("folder",carpeta);if(publicId)fd.append("public_id",publicId);
+  const rtype=/^image\//.test(file.type)?"image":(file.type==="application/pdf"?"image":"raw");
+  const r=await fetch("https://api.cloudinary.com/v1_1/"+CLD_CLOUD+"/"+rtype+"/upload",{method:"POST",body:fd});
+  const j=await r.json();if(!j.secure_url)throw new Error((j.error&&j.error.message)||"No se pudo subir el archivo");
+  return j.secure_url;
+}
+function subirPdfRad(id,tipo){
+  const r=_rad[id];const ent=tipo==="entrada";
+  modal('<h3>'+(ent?'📥 PDF de entrada':'✅ Responder / completar')+' — '+esc(r.numero_radicado)+'</h3>'
+   +'<label>Archivo PDF (máx. 15 MB)</label><input type="file" id="spf" accept="application/pdf,image/*">'
+   +(ent?'':'<label>Nota de respuesta (opcional)</label><input id="spn">'+'<div class="est" style="margin-top:8px">Al guardar, el radicado pasa a estado <b>Resuelto</b>.</div>')
+   +'<div id="sperr" style="color:#dc2626;font-size:13px;margin-top:8px"></div>'
+   +'<div class="acts"><button class="btn" id="spb">Subir y guardar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
+  $("spb").onclick=async()=>{
+    const f=$("spf").files[0];if(!f){$("sperr").textContent="Seleccione un archivo";return}
+    $("spb").disabled=true;$("spb").textContent="Subiendo…";
+    try{
+      const url=await subirCloudinary(f,"caudi/radicados/"+(ent?"entradas":"respuestas")+"/"+id,ent?"entrada":"respuesta");
+      if(ent)await auditar(r,"PDF_ENTRADA","Documento de entrada cargado (web)",{pdf_entrada:url});
+      else{const nota=($("spn").value||"").trim();await auditar(r,"RESPUESTA_CARGADA","Respuesta cargada y radicado resuelto (web)"+(nota?" · "+nota:""),{pdf_respuesta:url,estado:"RESUELTO",respondido_por:USER.username})}
+      closeModal();window._vGo();
+    }catch(e){$("sperr").textContent="No se pudo guardar: "+e.message;$("spb").disabled=false;$("spb").textContent="Subir y guardar"}
+  };
+}
+function editarRad(id){
+  const r=_rad[id];const F=(i,l,v,x)=>'<label>'+l+'</label><input id="'+i+'" value="'+esc(v||"")+'" '+(x||"")+'>';
+  modal('<h3>✏️ Editar — '+esc(r.numero_radicado)+'</h3>'+F("er","Remitente *",r.remitente,'style="text-transform:uppercase"')+F("ec","Cédula",r.cedula,'inputmode="numeric"')+F("et","Teléfono",r.telefono,'inputmode="tel"')+F("et2","Teléfono 2",r.telefono2,'inputmode="tel"')+F("ee","Email",r.email,'inputmode="email"')+F("ed","Dirección",r.direccion,'style="text-transform:uppercase"')+F("eb","Barrio",r.barrio)
+   +'<label>Proceso destino</label><select id="ep">'+["Estratificación","Secretaría de Planeación","Servicios Públicos","Otro"].map(o=>'<option'+(o===r.proceso_destino?' selected':'')+'>'+o+'</option>').join("")+'</select>'
+   +F("ere","Responsable",r.responsable)+'<label>Asunto</label><textarea id="ea" rows="3">'+esc(r.asunto||"")+'</textarea>'
+   +'<div id="eerr" style="color:#dc2626;font-size:13px;margin-top:8px"></div><div class="acts"><button class="btn" id="eb2">Guardar cambios</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
+  $("eb2").onclick=async()=>{
+    const rem=$("er").value.trim().toUpperCase();if(!rem){$("eerr").textContent="El remitente es obligatorio";return}
+    const nuevo={remitente:rem,cedula:$("ec").value.trim(),telefono:$("et").value.trim(),telefono2:$("et2").value.trim(),email:$("ee").value.trim(),direccion:$("ed").value.trim().toUpperCase(),barrio:$("eb").value.trim(),proceso_destino:$("ep").value,responsable:$("ere").value.trim(),asunto:$("ea").value};
+    const cambios=Object.keys(nuevo).filter(k=>String(nuevo[k]||"")!==String(r[k]||""));
+    if(!cambios.length){closeModal();return}
+    $("eb2").disabled=true;$("eb2").textContent="Guardando…";
+    try{await auditar(r,"EDITADO","Campos: "+cambios.join(", ")+" (web)",nuevo);closeModal();window._vGo()}
+    catch(e){$("eerr").textContent="No se pudo guardar: "+e.message;$("eb2").disabled=false;$("eb2").textContent="Guardar cambios"}
+  };
+}
+
+/* ===== Expediente: une cédula + documentos del predio + fotos en un solo PDF ===== */
+function urlsExpediente(x){
+  const u=[];const f=x.fotos_urls||{};
+  const pre=[].concat(f.predio||[]),ced=[].concat(f.cedula||[]);
+  if(pre.length)pre.forEach(a=>u.push(a));else if(x.doc_predio_url)u.push(x.doc_predio_url);
+  if(ced.length)ced.forEach(a=>u.push(a));else if(x.doc_cedula_url)u.push(x.doc_cedula_url);
+  return u.filter(Boolean);
+}
+async function imgComoPng(bytes,tipo){
+  const blob=new Blob([bytes],{type:tipo||"image/jpeg"});const bm=await createImageBitmap(blob);
+  const c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;c.getContext("2d").drawImage(bm,0,0);
+  const b=await new Promise(r=>c.toBlob(r,"image/png"));return new Uint8Array(await b.arrayBuffer());
+}
+async function unirExpedientePDF(urls){
+  if(!window.PDFLib)throw new Error("No cargó el módulo de PDF; recargue la página");
+  const {PDFDocument}=PDFLib;const out=await PDFDocument.create();let n=0;
+  for(const u of urls){
+    try{
+      const r=await fetch(u);if(!r.ok)continue;const buf=new Uint8Array(await r.arrayBuffer());
+      const esPdf=String.fromCharCode(...buf.slice(0,4))==="%PDF";
+      if(esPdf){const d=await PDFDocument.load(buf,{ignoreEncryption:true});const pgs=await out.copyPages(d,d.getPageIndices());pgs.forEach(pg=>out.addPage(pg));n+=pgs.length}
+      else{
+        let img;const ct=r.headers.get("content-type")||"";
+        try{img=/png/.test(ct)||(buf[0]===0x89)?await out.embedPng(buf):await out.embedJpg(buf)}catch(_){img=await out.embedPng(await imgComoPng(buf,ct))}
+        const W=595,Hh=842,sc=Math.min((W-40)/img.width,(Hh-40)/img.height,1);const w=img.width*sc,h=img.height*sc;
+        const pg=out.addPage([W,Hh]);pg.drawImage(img,{x:(W-w)/2,y:(Hh-h)/2,width:w,height:h});n++;
+      }
+    }catch(e){console.warn("No se pudo unir",u,e)}
+  }
+  if(!n)throw new Error("No se pudo leer ningún documento de la solicitud");
+  return new Blob([await out.save()],{type:"application/pdf"});
+}
+async function generarExpediente(rp,silencioso){
+  const x=_sol[rp];const urls=urlsExpediente(x);if(!urls.length){if(!silencioso)alert("La solicitud no tiene documentos para unir");return null}
+  const blob=await unirExpedientePDF(urls);
+  const f=new File([blob],"expediente.pdf",{type:"application/pdf"});
+  const url=await subirCloudinary(f,"caudi/radicados/expedientes/"+sanId(rp),"expediente");
+  // vincular al radicado creado por la aprobación
+  const q=await get("radicados?select=id&or=(id.eq."+encodeURIComponent(sanId(rp))+",radicado_portal.eq."+encodeURIComponent(rp)+")&limit=1");
+  if(q.data[0])await escribir("radicados","update",q.data[0].id,{pdf_entrada:url});
+  return url;
+}
+async function botonExpediente(rp){
+  const b=document.getElementById("bexp");if(b){b.disabled=true;b.textContent="Uniendo documentos…"}
+  try{const u=await generarExpediente(rp);if(u){verDoc(u,"Expediente "+rp)}}
+  catch(e){alert("No se pudo generar el expediente: "+e.message)}
+  if(b){b.disabled=false;b.textContent="📚 Unir expediente (PDF)"}
+}
+
+/* ===== Predios DANE: importar / exportar Excel ===== */
+async function importarDane(ev){
+  const f=ev.target.files[0];ev.target.value="";if(!f)return;
+  const st=$("ps");
+  try{
+    if(!window.XLSX)throw new Error("No cargó el lector de Excel; recargue la página");
+    st.textContent="Leyendo el Excel…";
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+    const nom=wb.SheetNames.find(n=>n.trim().toLowerCase()==="predios_estratificados");
+    if(!nom)throw new Error("El Excel no tiene la hoja 'Predios_Estratificados'");
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[nom],{header:1,defval:"",raw:true}).slice(1);
+    const lista=[];
+    rows.forEach(r=>{const pr=String(r[0]||"").trim();if(!pr)return;let e=parseInt(r[2]);if(isNaN(e)||e<0||e>6)e=null;lista.push({predio:pr,direccion:String(r[1]||""),estrato:e,formulario:String(r[3]==null?"":r[3])})});
+    if(!lista.length)throw new Error("No se encontraron predios en la hoja");
+    if(!confirm("Se cargarán "+lista.length.toLocaleString("es-CO")+" predios al sistema (los que ya existen se actualizan).\nSu Excel no se modifica.\n¿Continuar?")){st.textContent="Importación cancelada.";return}
+    let ok=0;const B=1000;
+    for(let i=0;i<lista.length;i+=B){
+      st.textContent="Importando… "+Math.min(i+B,lista.length).toLocaleString("es-CO")+" de "+lista.length.toLocaleString("es-CO");
+      const j=await rpcAut("caudi_predios_importar",{p_rows:lista.slice(i,i+B)});ok+=(j&&j.procesados)||0;
+    }
+    st.textContent="✅ Se cargaron "+ok.toLocaleString("es-CO")+" predios correctamente.";
+    get("predios?select=predio&limit=1",true).then(r=>{$("pt").textContent=(r.total!=null?r.total.toLocaleString("es-CO"):"?")+" predios en la base"}).catch(()=>{});
+  }catch(e){st.textContent="Error: "+e.message}
+}
+async function exportarDane(){
+  const st=$("ps");
+  try{
+    if(!window.XLSX)throw new Error("No cargó el generador de Excel; recargue la página");
+    const todos=[];const P=1000;let off=0;
+    for(;;){
+      st.textContent="Descargando predios… "+todos.length.toLocaleString("es-CO");
+      const {data}=await get("predios?select=predio,direccion,estrato,formulario&order=predio.asc&limit="+P+"&offset="+off);
+      todos.push(...data);if(data.length<P)break;off+=P;
+      if(off>=100000)break;
+    }
+    const aoa=[["predio","direccion","estrato","formulario"],...todos.map(r=>[r.predio,r.direccion||"",r.estrato==null?"":r.estrato,r.formulario||""])];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Predios_Estratificados");
+    XLSX.writeFile(wb,"Predios_Estratificados_"+new Date().toISOString().slice(0,10)+".xlsx");
+    st.textContent="✅ Exportados "+todos.length.toLocaleString("es-CO")+" predios.";
+  }catch(e){st.textContent="Error: "+e.message}
+}
+
+/* ===== Detalle de visita: fotos, notas, intentos e informe PDF ===== */
+const FOTOS_V=[["fachada","Fachada"],["piso","Piso"],["techo","Techo"],["bano","Baño"],["cocina","Cocina"],["anexo","Anexo/Documento"]];
+function fotosDe(r){let f=r.fotos_visita||{};if(typeof f==="string"){try{f=JSON.parse(f)}catch(_){f={}}}return f||{}}
+function tieneVisita(r){const f=fotosDe(r);return !!(r.visita_recibida_por||r.notas_visita||Object.values(f).some(Boolean)||(r.intentos_contacto||[]).length||r.visita_asignada_a)}
+function verVisita(id){
+  const r=_rad[id];const f=fotosDe(r);const verF=perms.acc_ver_fotos,verN=perms.acc_ver_notas;
+  const cancel=r.estado==="CANCELADO_USUARIO";
+  const notas=verN?(r.notas_visita||"Sin observaciones."):"🔒 Requiere el permiso «Ver notas de visita»";
+  const intentos=(r.intentos_contacto||[]).map(a=>'<div style="font-size:13px;padding:2px 0">📅 '+esc(String(a.fecha||"").slice(0,16).replace("T"," "))+' — '+esc(a.tecnico||"")+' (no hubo contacto)</div>').join("");
+  const hay=FOTOS_V.filter(([k])=>f[k]);
+  const fotos=!verF?'<div class="est">🔒 Requiere el permiso «Ver fotos».</div>':(hay.length?'<div class="acts">'+hay.map(([k,n])=>'<button class="btn sec" onclick="verFotoVisita(\''+esc(id)+'\',\''+k+'\')">📷 '+n+'</button>').join("")+'</div>':'<div class="est"><i>No se registraron fotografías en esta visita.</i></div>');
+  modal('<h3>📷 Visita — '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'
+   +(cancel?'<div class="card" style="border:2px solid #ef4444;background:#fef2f2"><b style="color:#b91c1c">⛔ VISITA CANCELADA / RECHAZADA</b><div style="margin-top:6px">'+esc(notas)+'</div></div>':'')
+   +'<div class="kv"><b>Visitador</b><span>'+esc(r.visita_asignada_a||"—")+'</span></div>'
+   +'<div class="kv"><b>Fecha asignación</b><span>'+esc(fmtF(r.fecha_asignacion_visita)||"—")+'</span></div>'
+   +'<div class="kv"><b>Recibido por</b><span>'+esc(r.visita_recibida_por||"No registrado")+'</span></div>'
+   +(cancel?'':'<div class="kv" style="display:block"><b>Notas</b><div style="margin-top:4px;background:var(--bg,#f3f4f6);padding:8px;border-radius:8px">'+esc(notas)+'</div></div>')
+   +(intentos?'<div style="margin-top:10px"><b style="font-size:12px;color:#dc2626">⚠️ INTENTOS FALLIDOS ('+(r.intentos_contacto||[]).length+')</b>'+intentos+'</div>':'')
+   +'<div style="margin-top:12px"><b style="font-size:12px;color:var(--muted)">EVIDENCIA FOTOGRÁFICA</b>'+fotos+'</div>'
+   +'<div class="acts">'+((verF&&hay.length)?'<button class="btn" id="binf" onclick="informeVisita(\''+esc(id)+'\')">📄 Informe de visita (PDF)</button>':'')+'<button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
+}
+function verFotoVisita(id,k){const r=_rad[id];const f=fotosDe(r);const n=(FOTOS_V.find(x=>x[0]===k)||[k,k])[1];verDoc(f[k],n+" — "+r.numero_radicado)}
+async function informeVisita(id){
+  const r=_rad[id];const f=fotosDe(r);const b=document.getElementById("binf");
+  if(b){b.disabled=true;b.textContent="Generando informe…"}
+  try{
+    if(!window.PDFLib)throw new Error("No cargó el módulo de PDF; recargue la página");
+    const {PDFDocument,StandardFonts,rgb}=PDFLib;const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.HelveticaBold),reg=await doc.embedFont(StandardFonts.Helvetica);
+    const fecha=(r.fecha_asignacion_visita||"").split(" ")[0]||new Date().toISOString().slice(0,10);
+    const items=FOTOS_V.filter(([k])=>f[k]);let pag=null,y=0,cnt=0;
+    const nuevaPag=()=>{pag=doc.addPage([595,842]);pag.drawText("Informe de visita — Radicado "+(r.numero_radicado||""),{x:40,y:805,size:13,font,color:rgb(.1,.2,.5)});pag.drawText("Fecha de visita: "+fecha+(r.visita_asignada_a?"   ·   Visitador: "+r.visita_asignada_a:""),{x:40,y:788,size:10,font:reg});y=770};
+    for(const [k,n] of items){
+      try{
+        const resp=await fetch(f[k]);if(!resp.ok)continue;const buf=new Uint8Array(await resp.arrayBuffer());const ct=resp.headers.get("content-type")||"";
+        let img;try{img=/png/.test(ct)||buf[0]===0x89?await doc.embedPng(buf):await doc.embedJpg(buf)}catch(_){img=await doc.embedPng(await imgComoPng(buf,ct))}
+        if(cnt%2===0)nuevaPag();
+        const maxW=515,maxH=340;const sc=Math.min(maxW/img.width,maxH/img.height,1);const w=img.width*sc,h=img.height*sc;
+        pag.drawText(n,{x:40,y:y-14,size:11,font});pag.drawImage(img,{x:40,y:y-24-h,width:w,height:h});y=y-24-h-26;cnt++;
+      }catch(e){console.warn("Foto omitida",k,e)}
+    }
+    if(!cnt)throw new Error("No se pudo leer ninguna foto");
+    const blob=new Blob([await doc.save()],{type:"application/pdf"});
+    const url=URL.createObjectURL(blob);
+    verDocBlob(url,"Informe de visita "+(r.numero_radicado||""));
+  }catch(e){alert("No se pudo generar el informe: "+e.message)}
+  if(b){b.disabled=false;b.textContent="📄 Informe de visita (PDF)"}
+}
+function verDocBlob(bu,titulo){
+  cerrarVisor();const v=document.createElement("div");v.className="viewer";v.id="viewer";
+  v.innerHTML='<div class="vbox"><div class="vbar"><b>'+esc(titulo)+'</b><button class="btn sec" id="vdl">⬇ Descargar</button><button class="btn" onclick="cerrarVisor()">✕ Cerrar</button></div><div class="vbody"><iframe src="'+bu+'" data-blob="'+bu+'"></iframe></div></div>';
+  v.addEventListener("click",e=>{if(e.target===v)cerrarVisor()});document.body.appendChild(v);
+  document.getElementById("vdl").onclick=()=>{const a=document.createElement("a");a.href=bu;a.download=titulo.replace(/[^\w.-]+/g,"_")+".pdf";a.click()};
+}
+
+/* ===== Dashboard ampliado: radicados, últimos 6 meses y reportes por mes ===== */
+async function cntR(f){const r=await get("radicados?select=id"+(f?"&"+f:"")+"&limit=1",true);return r.total??0}
+const MESES_ES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+async function vDashboard(m){
+  await vDashboardBase(m);
+  const main=$("main");if(!main)return;
+  const now=new Date(),hoy=now.toISOString().slice(0,10);
+  const ABIERTOS="(PENDIENTE,INCOMPLETO,EN_VISITA,VISITA_REALIZADA,EN_ELABORACION,PENDIENTE_FIRMA)";
+  const sec=document.createElement("div");sec.id="dx";
+  sec.innerHTML='<div class="kpis" id="kr" style="margin-top:14px"><div class="est">Calculando radicados…</div></div><div class="card" id="dbars"></div>'
+   +'<div class="card"><b>Reportes por mes</b><div class="row" style="margin-top:10px"><select id="rmes">'+MESES_ES.map((n,i)=>'<option value="'+(i+1)+'"'+(i===now.getMonth()?" selected":"")+'>'+n+'</option>').join("")+'</select><select id="ranio">'+[0,1,2,3].map(d=>'<option>'+(now.getFullYear()-d)+'</option>').join("")+'</select>'
+   +(perms.acc_reportes?'<button class="btn" id="rxl">📊 Reporte Excel del mes</button><button class="btn sec" id="rzip">📦 ZIP de certificados (PDF)</button>':'<span class="est">Sin permiso para reportes</span>')+'</div><div class="est" id="rst"></div></div>';
+  main.appendChild(sec);
+  try{
+    const [tr,pe,ve,res]=await Promise.all([cntR(),cntR("estado=in."+ABIERTOS),cntR("estado=in."+ABIERTOS+"&fecha_vencimiento=lt."+hoy),cntR("estado=eq.RESUELTO")]);
+    const K=(n,l,c)=>'<div class="kpi"><div class="n"'+(c?' style="color:'+c+'"':'')+'>'+n.toLocaleString("es-CO")+'</div><div class="l">'+l+'</div></div>';
+    $("kr").innerHTML=K(tr,"Radicados totales")+K(pe,"Radicados abiertos","#d97706")+K(ve,"Vencidos","#dc2626")+K(res,"Resueltos","#059669");
+    // últimos 6 meses
+    const ms=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push(d)}
+    const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";
+    const vals=await Promise.all(ms.map((d,i)=>{const nx=i<5?ms[i+1]:new Date(now.getFullYear(),now.getMonth()+1,1);return cnt("fecha_generacion=gte."+iso(d)+"&fecha_generacion=lt."+iso(nx))}));
+    const mx=Math.max(...vals,1);
+    $("dbars").innerHTML='<b>Certificados por mes (últimos 6 meses)</b><div style="display:flex;align-items:flex-end;gap:10px;height:170px;margin-top:12px">'+vals.map((n,i)=>'<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:12px;font-weight:700">'+n+'</span><div style="width:100%;max-width:60px;height:'+Math.max(4,Math.round(n/mx*120))+'px;background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-radius:6px 6px 0 0"></div><span style="font-size:11px;color:var(--muted);margin-top:4px">'+MESES_ES[ms[i].getMonth()].slice(0,3)+'</span></div>').join("")+'</div>';
+  }catch(e){const k=$("kr");if(k)k.innerHTML='<div class="est">Error: '+esc(e.message)+'</div>'}
+  const rango=()=>{const y=+$("ranio").value,mo=+$("rmes").value;const a=new Date(y,mo-1,1),b=new Date(y,mo,1);const f=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";return {y,mo,q:"fecha_generacion=gte."+f(a)+"&fecha_generacion=lt."+f(b)}};
+  const bx=$("rxl"),bz=$("rzip");
+  if(bx)bx.onclick=async()=>{
+    const {y,mo,q}=rango();$("rst").textContent="Consultando…";
+    try{
+      const {data}=await get("history?select=consecutivo,is_comercial,nombre,tipo_id,numero_doc,direccion,barrio,estrato,id_predio,radicado,cert_code,fecha_generacion,generado_por_nombre,entregado,fecha_entrega&"+q+"&order=consecutivo.asc&limit=5000");
+      if(!data.length){$("rst").textContent="No hay certificados en "+MESES_ES[mo-1]+" "+y+".";return}
+      const hoja=data.map(r=>({"N°":String(r.consecutivo).padStart(4,"0"),"Tipo":isT(r.is_comercial)?"Comercial":"Estratificación","Titular":r.nombre,"Tipo ID":r.tipo_id,"Documento":r.numero_doc,"Dirección":r.direccion,"Barrio":r.barrio,"Estrato":r.estrato,"Id. predial":r.id_predio,"Radicado":r.radicado,"Código":r.cert_code,"Fecha emisión":fmtF(r.fecha_generacion),"Elaboró":r.generado_por_nombre,"Entregado":isT(r.entregado)?"SÍ":"NO","Fecha entrega":r.fecha_entrega||""}));
+      const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(hoja),"Certificados");
+      XLSX.writeFile(wb,"Reporte_"+MESES_ES[mo-1]+"_"+y+".xlsx");$("rst").textContent="✅ Reporte generado con "+data.length+" certificados.";
+    }catch(e){$("rst").textContent="Error: "+e.message}
+  };
+  if(bz)bz.onclick=async()=>{
+    const {y,mo,q}=rango();$("rst").textContent="Consultando…";
+    try{
+      if(!window.JSZip)throw new Error("No cargó el módulo ZIP; recargue la página");
+      const {data}=await get("history?select=consecutivo,nombre,pdf_url&"+q+"&pdf_url=neq.&order=consecutivo.asc&limit=1000");
+      const con=data.filter(r=>r.pdf_url);
+      if(!con.length){$("rst").textContent="No hay PDFs guardados en "+MESES_ES[mo-1]+" "+y+".";return}
+      const zip=new JSZip();let ok=0;
+      for(let i=0;i<con.length;i++){
+        $("rst").textContent="Descargando PDF "+(i+1)+" de "+con.length+"…";
+        try{const r=await fetch(con[i].pdf_url);if(!r.ok)continue;const nom=String(con[i].consecutivo).padStart(4,"0")+"_"+String(con[i].nombre||"").replace(/[^\wÁÉÍÓÚÑáéíóúñ ]+/g,"").trim().replace(/\s+/g,"_").slice(0,40)+".pdf";zip.file(nom,await r.arrayBuffer());ok++}catch(_){}
+      }
+      if(!ok)throw new Error("No se pudo descargar ningún PDF");
+      $("rst").textContent="Comprimiendo…";
+      const blob=await zip.generateAsync({type:"blob"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Certificados_"+MESES_ES[mo-1]+"_"+y+".zip";a.click();
+      $("rst").textContent="✅ ZIP generado con "+ok+" certificados"+(ok<con.length?" ("+(con.length-ok)+" no se pudieron descargar)":"")+".";
+    }catch(e){$("rst").textContent="Error: "+e.message}
+  };
+}
+
+/* ===== Aviso por correo al ciudadano (listo; se activa al configurar Resend en el servidor) ===== */
+function toast(msg,ok){const t=document.createElement("div");t.textContent=msg;t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:"+(ok?"#059669":"#b45309")+";color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:200;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.3)";document.body.appendChild(t);setTimeout(()=>t.remove(),7000)}
+async function avisarCiudadano(rp,tipo,motivo,x){
+  const tel=x&&[x.telefono,x.telefono2].filter(Boolean).join(" / ");
+  const manual=()=>"No se envió correo al ciudadano. Avísele por teléfono"+(tel?" ("+tel+")":"")+".";
+  if(!EMISOR_URL){toast(manual(),false);return}
+  try{
+    const r=await fetch(EMISOR_URL+"/correo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,rp,tipo,motivo:motivo||""})});
+    const j=await r.json();
+    if(j.enviado)toast("✉️ Correo enviado al ciudadano.",true);
+    else if(j.motivo==="no_configurado")toast("Correo automático sin configurar. "+manual(),false);
+    else if(j.motivo==="sin_correo")toast("La solicitud no tiene correo. "+manual(),false);
+    else toast("No se pudo enviar el correo. "+manual(),false);
+  }catch(e){toast("No se pudo contactar el servicio de correo. "+manual(),false)}
+}
 </script>
 </body>
 </html>
