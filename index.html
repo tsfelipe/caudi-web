@@ -71,6 +71,14 @@ tr:hover td{background:#f8fafc}
  :root:not([data-theme="light"]) .btn.sec{background:#243049;color:#e2e8f0}
 }
 
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px;z-index:100}
+.viewer .vbox{background:var(--surface);border-radius:14px;width:100%;max-width:1100px;height:94vh;display:flex;flex-direction:column;overflow:hidden}
+.viewer .vbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--borde)}
+.viewer .vbar b{flex:1;color:var(--azul-osc);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .vbody{flex:1;background:#525659;display:flex;align-items:center;justify-content:center;overflow:auto}
+.viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer .vmsg{color:#fff;padding:20px;text-align:center}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
 .modal .box{background:var(--surface);border-radius:16px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto}
 .modal h3{color:var(--azul-osc);margin-bottom:10px}
@@ -623,6 +631,38 @@ async function vDashboard(m){
 
 /* ---------- INICIO ---------- */
 (function(){try{const s=ss("caudi_user"),c=ss("caudi_cred");if(s&&c){CRED=JSON.parse(c);entrar(JSON.parse(s));return}}catch(_){} $("lu").focus()})();
+
+/* ===== Visor de documentos (popup, sin descargar) ===== */
+function cerrarVisor(){const v=document.getElementById("viewer");if(v){const f=v.querySelector("[data-blob]");if(f)try{URL.revokeObjectURL(f.dataset.blob)}catch(e){}v.remove()}}
+async function verDoc(url,titulo){
+  cerrarVisor();
+  const v=document.createElement("div");v.className="viewer";v.id="viewer";
+  v.innerHTML='<div class="vbox"><div class="vbar"><b>'+esc(titulo||"Documento")+'</b><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(url)+'">↗ Pestaña nueva</a><button class="btn sec" id="vdl">⬇ Descargar</button><button class="btn" onclick="cerrarVisor()">✕ Cerrar</button></div><div class="vbody" id="vbody"><div class="vmsg">Cargando documento…</div></div></div>';
+  v.addEventListener("click",e=>{if(e.target===v)cerrarVisor()});
+  document.body.appendChild(v);
+  const body=document.getElementById("vbody");
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);
+    const b=await r.blob();
+    const esImg=/^image\//.test(b.type)||/\.(png|jpe?g|gif|webp)(\?|$)/i.test(url);
+    const tipo=esImg?(b.type||"image/jpeg"):"application/pdf";
+    const bu=URL.createObjectURL(new Blob([b],{type:tipo}));
+    body.innerHTML=esImg?'<img src="'+bu+'" data-blob="'+bu+'">':'<iframe src="'+bu+'" data-blob="'+bu+'"></iframe>';
+    document.getElementById("vdl").onclick=()=>{const a=document.createElement("a");a.href=bu;a.download=(titulo||"documento").replace(/[^\w.-]+/g,"_")+(esImg?".jpg":".pdf");a.click()};
+  }catch(e){
+    body.innerHTML='<iframe src="https://docs.google.com/viewer?embedded=true&url='+encodeURIComponent(url)+'"></iframe>';
+    document.getElementById("vdl").onclick=()=>window.open(url,"_blank");
+  }
+}
+/* Intercepta los enlaces a documentos: se ven en popup en vez de descargarse */
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;
+  const h=a.getAttribute("href")||"";
+  if(/res\.cloudinary\.com|\.pdf(\?|$)/i.test(h)&&a.target==="_blank"&&!a.closest(".vbar")){
+    e.preventDefault();verDoc(h,(a.textContent||"Documento").replace(/[^\wáéíóúñÁÉÍÓÚÑ .-]/g,"").trim());
+  }
+},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrarVisor()});
 </script>
 </body>
 </html>
