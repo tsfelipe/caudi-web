@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CauDi Web</title>
+<style>
+:root{--azul:#1d4ed8;--azul-osc:#1e3a8a;--verde:#059669;--bg:#f1f5f9;--surface:#fff;--borde:#e2e8f0;--texto:#1e293b;--muted:#64748b;--hdr:#0f172a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--texto);min-height:100vh}
+button{font-family:inherit}
+.hidden{display:none!important}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(135deg,#0f172a,#1e40af 60%,#1d4ed8)}
+.lbox{background:var(--surface);border-radius:18px;padding:30px 26px;width:100%;max-width:380px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.lbox .logo{font-size:44px;text-align:center}
+.lbox h1{text-align:center;font-size:20px;color:var(--azul-osc);margin:4px 0 2px}
+.lbox p.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
+.lbox label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin:10px 0 4px}
+input,select{width:100%;padding:12px 14px;font-size:16px;border:2px solid var(--borde);border-radius:10px;outline:none;background:var(--surface);color:var(--texto)}
+input:focus,select:focus{border-color:var(--azul)}
+.btn{padding:12px 20px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sec{background:#e2e8f0;color:var(--texto)}
+.lbox .btn{width:100%;margin-top:18px}
+.err{color:#b91c1c;font-size:13px;font-weight:600;margin-top:10px;text-align:center;min-height:16px}
+/* app */
+#app{display:flex;min-height:100vh}
+nav{width:230px;background:var(--hdr);color:#fff;padding:16px 10px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+nav .brand{font-weight:800;font-size:15px;padding:6px 10px 14px;letter-spacing:.5px}
+nav .brand small{display:block;color:#93c5fd;font-weight:500;font-size:11px;margin-top:2px}
+nav button.m{background:none;border:none;color:#cbd5e1;text-align:left;padding:11px 12px;border-radius:9px;font-size:14px;cursor:pointer}
+nav button.m:hover{background:#1e293b;color:#fff}
+nav button.m.act{background:#1d4ed8;color:#fff;font-weight:700}
+nav .user{margin-top:auto;border-top:1px solid #1e293b;padding:12px 10px 4px;font-size:12px;color:#94a3b8}
+nav .user b{color:#fff;display:block;font-size:13px}
+nav .user button{margin-top:8px;background:#334155;color:#fff;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px}
+main{flex:1;padding:18px;min-width:0}
+.top{display:none}
+h2{font-size:clamp(18px,3vw,22px);color:var(--azul-osc);margin-bottom:14px}
+.card{background:var(--surface);border-radius:14px;padding:16px;box-shadow:0 2px 14px rgba(0,0,0,.06);margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 180px;min-width:0}
+.row>.btn{flex:0 0 auto}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#eff6ff;color:var(--azul-osc);text-align:left;padding:9px 10px;white-space:nowrap;position:sticky;top:0}
+td{padding:8px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+tr:hover td{background:#f8fafc}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800}
+.b-est{background:#dbeafe;color:#1e3a8a}.b-com{background:#fef9c3;color:#854d0e}.b-ok{background:#dcfce7;color:#166534}.b-no{background:#fee2e2;color:#991b1b}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--surface);border-radius:14px;padding:16px;box-shadow:0 2px 14px rgba(0,0,0,.06)}
+.kpi .n{font-size:30px;font-weight:800;color:var(--azul)}.kpi .l{font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
+.est{color:var(--muted);font-size:14px;padding:6px 2px}
+.pdf{color:var(--verde);font-weight:700;text-decoration:none}
+.soon{text-align:center;padding:40px 16px;color:var(--muted)}
+@media(max-width:760px){
+ #app{flex-direction:column}
+ nav{width:100%;flex-direction:row;overflow-x:auto;padding:8px;align-items:center}
+ nav .brand{display:none}nav .user{margin:0 0 0 auto;border:none;padding:0 6px;white-space:nowrap}
+ nav button.m{white-space:nowrap;padding:9px 12px}
+ main{padding:12px}
+}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){--bg:#0b1220;--surface:#111a2e;--borde:#243049;--texto:#e2e8f0;--muted:#94a3b8}
+ :root:not([data-theme="light"]) th{background:#13203b;color:#bfdbfe}
+ :root:not([data-theme="light"]) td{border-bottom-color:#1b2742}
+ :root:not([data-theme="light"]) tr:hover td{background:#13203b}
+ :root:not([data-theme="light"]) h2{color:#bfdbfe}
+ :root:not([data-theme="light"]) .btn.sec{background:#243049;color:#e2e8f0}
+}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal .box{background:var(--surface);border-radius:16px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto}
+.modal h3{color:var(--azul-osc);margin-bottom:10px}
+.modal label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin:10px 0 4px}
+.modal textarea{width:100%;padding:12px;font-size:15px;border:2px solid var(--borde);border-radius:10px;font-family:inherit;background:var(--surface);color:var(--texto)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--borde);font-size:14px}.kv b{color:var(--muted)}.kv span{text-align:right;font-weight:600;word-break:break-word}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.acts .btn{padding:9px 14px;font-size:13px}
+.b-pen{background:#fef3c7;color:#92400e}.b-vis{background:#dbeafe;color:#1e40af}.b-res{background:#dcfce7;color:#166534}.b-otr{background:#f1f5f9;color:#475569}
+</style>
+</head>
+<body>
+
+<div id="login">
+ <form class="lbox" onsubmit="return doLogin(event)">
+  <div class="logo">🏛️</div>
+  <h1>CAUDI — CAUCASIA DIGITAL</h1>
+  <p class="sub">Alcaldía de Caucasia · Ingreso web</p>
+  <label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" required>
+  <label>Contraseña</label><input id="lp" type="password" autocomplete="current-password" required>
+  <button class="btn" id="lb" type="submit">Ingresar</button>
+  <div class="err" id="le"></div>
+ </form>
+</div>
+
+<div id="app" class="hidden">
+ <nav id="nav"></nav>
+ <main id="main"></main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const SB="https://hvmpfvjoxtyaaciyzbel.supabase.co";
+// URL del servidor que genera el PDF (se completa al publicar el servicio caudi_emisor)
+const EMISOR_URL="https://caudi-emisor.onrender.com";
+const KEY="sb_publishable_HBHsyPZOrsbTLi278H8AYw_Yw41oG2u";
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtF=f=>{if(!f)return"—";const d=new Date(f);return isNaN(d)?f:d.toLocaleDateString("es-CO",{day:"2-digit",month:"2-digit",year:"numeric"})};
+const isT=v=>v===true||String(v)==="true";
+let USER=null, perms={};
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+let CRED=null; // {u,h} solo en memoria/sesión de la pestaña
+function credSet(u,h){CRED={u,h};ss("caudi_cred",JSON.stringify(CRED))}
+async function escribir(table,op,id,row){
+  if(!CRED)throw new Error("Sesión expirada, vuelva a ingresar");
+  const r=await fetch(SB+"/rest/v1/rpc/caudi_write",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,p_table:table,p_op:op,p_id:String(id),p_row:row||{}})});
+  const t=await r.text();if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(_){}throw new Error(m)}
+  return JSON.parse(t);
+}
+
+function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(_){return null}}
+
+async function rpc(fn,body){
+  const r=await fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:H,body:JSON.stringify(body)});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json();
+}
+async function get(path,count){
+  const h={...H}; if(count)h.Prefer="count=exact";
+  const r=await fetch(SB+"/rest/v1/"+path,{headers:h});
+  if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,150));
+  const cr=r.headers.get("Content-Range");
+  return {data:await r.json(),total:cr?parseInt(cr.split("/")[1]):null};
+}
+
+/* ---------- LOGIN ---------- */
+async function doLogin(e){
+  e.preventDefault();
+  const b=$("lb"),er=$("le");er.textContent="";b.disabled=true;b.textContent="Verificando…";
+  try{
+    const u=await rpc("caudi_login",{p_username:$("lu").value.trim(),p_password:$("lp").value});
+    if(!u||!u.username){er.textContent="Usuario o contraseña incorrectos.";return false}
+    ss("caudi_user",JSON.stringify(u));credSet(u.username,await sha($("lp").value));
+    entrar(u);
+  }catch(err){er.textContent="Error de conexión: "+err.message}
+  finally{b.disabled=false;b.textContent="Ingresar";$("lp").value=""}
+  return false;
+}
+function salir(){ss("caudi_user",null);ss("caudi_cred",null);CRED=null;USER=null;$("app").classList.add("hidden");$("login").classList.remove("hidden");$("lu").focus()}
+
+function calcPerms(u){
+  const ALL=["mod_estratificacion","mod_secretaria","mod_entrega","mod_consolidado","mod_dashboard","mod_mapa","mod_ajustes","acc_editar","acc_borrar","acc_generar_pdf","acc_editar_certificado","acc_marcar_firmado","acc_asignar","acc_ver_fotos","acc_ver_notas","acc_entrega","acc_consolidado","acc_reportes","acc_portal","acc_portal_eliminar","acc_predios","acc_ver_historial","acc_alertas_visita","es_admin_sistema"];
+  const p={};
+  if(String(u.username).toLowerCase()==="admin"||(u.permisos&&u.permisos.es_admin_sistema===true)){ALL.forEach(k=>p[k]=true);return p}
+  ALL.forEach(k=>p[k]=!!(u.permisos&&u.permisos[k]));return p;
+}
+
+/* ---------- MENÚ ---------- */
+const MODS=[
+ {id:"consulta",ico:"🔎",txt:"Consulta",perm:null,fn:vConsulta},
+ {id:"emitir",ico:"🖨️",txt:"Emitir certificado",perm:"acc_generar_pdf",fn:vEmitir},
+ {id:"historial",ico:"📚",txt:"Historial",perm:"mod_estratificacion",fn:vHistorial},
+ {id:"entrega",ico:"📦",txt:"Entregas",perm:"mod_entrega",fn:vEntrega},
+ {id:"dashboard",ico:"📊",txt:"Dashboard",perm:"mod_dashboard",fn:vDashboard},
+ {id:"consolidado",ico:"📑",txt:"Consolidado",perm:"mod_consolidado",fn:vConsolidado},
+ {id:"ventanilla",ico:"🗂️",txt:"Ventanilla",perm:"mod_secretaria",fn:vVentanilla},
+ {id:"predios",ico:"🏘️",txt:"Predios DANE",perm:"acc_predios",fn:vPredios},
+ {id:"mapa",ico:"🗺️",txt:"Mapa",perm:"mod_mapa",fn:vMapa},
+ {id:"portal",ico:"📥",txt:"Portal ciudadano",perm:"acc_portal",fn:vPortal},
+ {id:"ajustes",ico:"⚙️",txt:"Ajustes",perm:"mod_ajustes",fn:vAjustes},
+];
+function entrar(u){
+  USER=u;perms=calcPerms(u);
+  $("login").classList.add("hidden");$("app").classList.remove("hidden");
+  const vis=MODS.filter(m=>!m.perm||perms[m.perm]);
+  $("nav").innerHTML='<div class="brand">🏛️ CAUDI<small>Caucasia Digital · Web</small></div>'
+   +vis.map(m=>'<button class="m" id="m_'+m.id+'" onclick="ir(\''+m.id+'\')">'+m.ico+' '+m.txt+'</button>').join("")
+   +'<div class="user"><b>'+esc(u.name||u.username)+'</b>'+esc(u.area||"")+'<br><button onclick="salir()">Cerrar sesión</button></div>';
+  ir(vis[0].id);
+}
+function ir(id){
+  const m=MODS.find(x=>x.id===id);
+  document.querySelectorAll("nav button.m").forEach(b=>b.classList.toggle("act",b.id==="m_"+id));
+  $("main").innerHTML="";m.fn(m);
+}
+function vSoon(m){$("main").innerHTML='<h2>'+m.ico+' '+m.txt+'</h2><div class="card soon"><div style="font-size:42px">🚧</div><p><b>Módulo en construcción</b><br>Se migra en las próximas etapas. Mientras tanto sigue disponible en la app de escritorio.</p></div>'}
+
+/* ---------- CONSULTA ---------- */
+const COLS="id,consecutivo,is_comercial,nombre,tipo_id,numero_doc,direccion,barrio,estrato,id_predio,radicado,cert_code,fecha_generacion,generado_por_nombre,entregado,fecha_entrega,pdf_url";
+function orFiltro(t){
+  const l="*"+t.replace(/[*,()]/g,"")+"*";
+  const o=["numero_doc","radicado","nombre","cert_code","direccion"].map(c=>c+".ilike."+l);
+  const d=t.replace(/\D/g,"");if(d&&/^\d+$/.test(d)&&d.length<10)o.push("consecutivo.eq."+d);
+  return "or=("+o.join(",")+")";
+}
+const cons=d=>(isT(d.is_comercial)?"COM-":"ESTR-")+String(d.consecutivo??"").padStart(4,"0");
+const tipoB=d=>isT(d.is_comercial)?'<span class="badge b-com">Comercial</span>':'<span class="badge b-est">Estrato '+esc(d.estrato||"—")+'</span>';
+const pdfL=d=>d.pdf_url?'<a class="pdf" href="'+esc(d.pdf_url)+'" target="_blank" rel="noopener">📄 PDF</a>':'<span style="color:var(--muted)">—</span>';
+
+function vConsulta(m){
+  $("main").innerHTML='<h2>🔎 Consulta de certificados</h2><div class="card"><div class="row"><input id="cq" placeholder="Cédula, radicado, consecutivo, nombre, código o dirección…"><button class="btn" id="cb">Consultar</button></div></div><div class="est" id="ce"></div><div id="cr"></div>';
+  const go=async()=>{
+    const t=$("cq").value.trim();if(t.length<2){$("ce").textContent="Escriba al menos 2 caracteres.";return}
+    $("ce").textContent="Buscando…";
+    try{const {data}=await get("history?select="+COLS+"&"+orFiltro(t)+"&order=fecha_generacion.desc&limit=100");
+      $("ce").textContent=data.length?data.length+" resultado(s)":"Sin resultados.";
+      $("cr").innerHTML=data.length?tabla(data):"";
+    }catch(e){$("ce").textContent="Error: "+e.message}
+  };
+  $("cb").onclick=go;$("cq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});$("cq").focus();
+}
+function tabla(rows,extra){
+  return '<div class="card tablewrap"><table><thead><tr><th>N°</th><th>Titular</th><th>Documento</th><th>Dirección</th><th>Barrio</th><th>Tipo</th><th>Radicado</th><th>Emisión</th><th>Entrega</th><th>PDF</th>'+(extra?'<th></th>':'')+'</tr></thead><tbody>'
+  +rows.map(d=>'<tr><td><b>'+esc(cons(d))+'</b></td><td>'+esc(d.nombre)+'</td><td>'+esc((d.tipo_id?d.tipo_id+" ":"")+(d.numero_doc||""))+'</td><td>'+esc(d.direccion)+'</td><td>'+esc(d.barrio)+'</td><td>'+tipoB(d)+'</td><td>'+esc(d.radicado)+'</td><td>'+fmtF(d.fecha_generacion)+'</td><td>'+(isT(d.entregado)?'<span class="badge b-ok">'+fmtF(d.fecha_entrega)+'</span>':'<span class="badge b-no">Pendiente</span>')+'</td><td>'+pdfL(d)+'</td>'+(extra?'<td>'+extra(d)+'</td>':'')+'</tr>').join("")
+  +'</tbody></table></div>';
+}
+
+/* ---------- HISTORIAL (paginado completo) ---------- */
+const PAG=50;
+function vHistorial(m){
+  let pg=0,fil="",tipo="",ent="";
+  $("main").innerHTML='<h2>📚 Historial de certificados</h2><div class="card"><div class="row"><input id="hq" placeholder="Filtrar…"><select id="ht"><option value="">Todos los tipos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select><select id="he"><option value="">Entregados y pendientes</option><option value="true">Entregados</option><option value="false">Pendientes</option></select><button class="btn" id="hb">Aplicar</button></div></div><div class="est" id="hs"></div><div id="hr"></div><div class="row" style="margin-top:6px"><button class="btn sec" id="hp">← Anterior</button><button class="btn sec" id="hn">Siguiente →</button></div>';
+  const load=async()=>{
+    $("hs").textContent="Cargando…";
+    let q="history?select="+COLS+"&order=fecha_generacion.desc.nullslast&limit="+PAG+"&offset="+(pg*PAG);
+    if(fil)q+="&"+orFiltro(fil);if(tipo)q+="&is_comercial=eq."+tipo;if(ent)q+="&entregado=eq."+ent;
+    try{const {data,total}=await get(q,true);
+      $("hr").innerHTML=data.length?tabla(data):"";
+      const a=pg*PAG+1,b=pg*PAG+data.length;
+      $("hs").textContent=data.length?("Mostrando "+a+"–"+b+" de "+(total??"?")+" certificados"):"Sin resultados.";
+      $("hp").disabled=pg===0;$("hn").disabled=total!=null?b>=total:data.length<PAG;
+    }catch(e){$("hs").textContent="Error: "+e.message}
+  };
+  $("hb").onclick=()=>{fil=$("hq").value.trim();tipo=$("ht").value;ent=$("he").value;pg=0;load()};
+  $("hq").addEventListener("keydown",e=>{if(e.key==="Enter")$("hb").click()});
+  $("hp").onclick=()=>{pg--;load()};$("hn").onclick=()=>{pg++;load()};
+  load();
+}
+
+/* ---------- ENTREGAS ---------- */
+let _entRows={};
+function ahora(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())}
+function vEntrega(m){
+  const puede=!!perms.acc_entrega;
+  $("main").innerHTML='<h2>📦 Entregas</h2><div class="card"><div class="row"><input id="eq" placeholder="Buscar por cédula, nombre, radicado…"><select id="ee"><option value="false">Pendientes de entrega</option><option value="true">Ya entregados</option></select><button class="btn" id="eb">Buscar</button></div>'+(puede?'':'<div class="est">Solo lectura: no tiene permiso para marcar entregas.</div>')+'</div><div class="est" id="es"></div><div id="er"></div>';
+  const go=async()=>{
+    const t=$("eq").value.trim(),ent=$("ee").value;
+    let q="history?select="+COLS+",extra&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=100"+(t.length>=2?"&"+orFiltro(t):"");
+    $("es").textContent="Cargando…";
+    try{const {data}=await get(q);_entRows={};data.forEach(d=>_entRows[d.id]=d);
+      $("es").textContent=data.length+(ent==="false"?" pendiente(s) de entrega":" entregado(s) (máx. 100 recientes)");
+      $("er").innerHTML=data.length?tabla(data,puede?(d=>isT(d.entregado)
+        ?'<button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="revertir(\''+esc(d.id)+'\')">Revertir</button>'
+        :'<button class="btn" style="padding:6px 12px;font-size:12px" onclick="entregar(\''+esc(d.id)+'\')">Marcar entregado</button>'):null):"";
+    }catch(e){$("es").textContent="Error: "+e.message}
+  };
+  window._entGo=go;
+  $("eb").onclick=go;$("ee").onchange=go;$("eq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
+}
+async function entregar(id){
+  const d=_entRows[id];if(!d)return;
+  const quien=prompt("¿Quién recibe el certificado de "+(d.nombre||"")+"?\n(Nombre de quien recibe)","");
+  if(quien===null)return;if(!quien.trim()){alert("Debe escribir el nombre de quien recibe.");return}
+  try{await escribir("history","update",id,{entregado:true,fecha_entrega:ahora(),recibido_por:quien.trim().toUpperCase(),entregado_por:USER.username});
+    $("es").textContent="✅ Entrega registrada.";window._entGo()}
+  catch(e){alert("No se pudo guardar: "+e.message)}
+}
+async function revertir(id){
+  if(!confirm("¿Revertir la entrega de este certificado?"))return;
+  try{await escribir("history","update",id,{entregado:false,fecha_entrega:""});window._entGo()}
+  catch(e){alert("No se pudo guardar: "+e.message)}
+}
+
+/* ---------- VENTANILLA ---------- */
+const FESTIVOS=["2026-01-01","2026-01-12","2026-03-23","2026-04-02","2026-04-03","2026-05-01","2026-05-18","2026-06-08","2026-06-15","2026-06-29","2026-07-20","2026-08-07","2026-08-17","2026-10-12","2026-11-02","2026-11-16","2026-12-08","2026-12-25","2027-01-01","2027-01-11"];
+function sumarHab(f,n){const d=new Date(f+"T12:00:00");let c=0;while(c<n){d.setDate(d.getDate()+1);const w=d.getDay(),i=d.toISOString().slice(0,10);if(w!==0&&w!==6&&!FESTIVOS.includes(i))c++}return d.toISOString().slice(0,10)}
+const sanId=i=>String(i||"").replace(/\//g,"-");
+const ESTADOS={PENDIENTE:["Pendiente","b-pen"],INCOMPLETO:["Incompleto","b-pen"],EN_VISITA:["En visita","b-vis"],VISITA_REALIZADA:["Visita realizada","b-vis"],EN_ELABORACION:["En elaboración","b-vis"],PENDIENTE_FIRMA:["Pend. firma","b-vis"],RESUELTO:["Resuelto","b-res"],CANCELADO_USUARIO:["Cancelado","b-otr"]};
+const estB=e=>{const x=ESTADOS[e]||[e||"—","b-otr"];return '<span class="badge '+x[1]+'">'+esc(x[0])+'</span>'};
+function venceInfo(r){
+  if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
+  const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
+  const c=dias<0?"#b91c1c":dias<=3?"#b45309":"#166534";
+  return '<span style="color:'+c+';font-weight:700">'+fmtF(r.fecha_vencimiento)+' ('+(dias<0?"vencido "+(-dias)+"d":dias+"d")+')</span>';
+}
+let _rad={},_usuarios=null;
+function modal(html){closeModal();const m=document.createElement("div");m.className="modal";m.id="modal";m.innerHTML='<div class="box">'+html+'</div>';m.addEventListener("click",e=>{if(e.target===m)closeModal()});document.body.appendChild(m)}
+function closeModal(){const m=$("modal");if(m)m.remove()}
+async function listarUsuarios(){
+  if(_usuarios)return _usuarios;
+  const r=await fetch(SB+"/rest/v1/rpc/caudi_listar_usuarios",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h})});
+  if(!r.ok)throw new Error("No se pudo cargar usuarios");return _usuarios=await r.json();
+}
+const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria";
+function vVentanilla(m){
+  $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button></div></div><div class="est" id="vs"></div><div id="vr"></div>';
+  const go=async()=>{
+    const t=$("vq").value.trim(),e=$("ve").value;
+    let q="radicados?select="+RCOLS+"&order=updated_at.desc.nullslast&limit=100";
+    if(e)q+="&estado=eq."+e;
+    if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion"].map(c=>c+".ilike."+l).join(",")+")"}
+    $("vs").textContent="Cargando…";
+    try{const {data}=await get(q);_rad={};data.forEach(r=>_rad[r.id]=r);
+      $("vs").textContent=data.length+" radicado(s)"+(data.length===100?" (mostrando los 100 más recientes; afine la búsqueda)":"");
+      $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>Remitente</th><th>Cédula</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
+        +data.map(r=>'<tr><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
+    }catch(err){$("vs").textContent="Error: "+err.message}
+  };
+  window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
+}
+function verRad(id){
+  const r=_rad[id];if(!r)return;
+  const kv=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
+  const aud=(r.auditoria||[]).slice(-6).reverse().map(a=>'<div style="font-size:12px;color:var(--muted);padding:2px 0">'+esc((a.ts||"").slice(0,16).replace("T"," "))+' · '+esc(a.usuario||"")+' · '+esc(a.accion||"")+(a.detalle?' — '+esc(a.detalle):'')+'</div>').join("");
+  const b=[];
+  if(perms.acc_asignar)b.push('<button class="btn" onclick="asignarVis(\''+esc(id)+'\')">👷 Asignar visita</button>');
+  if(perms.acc_editar)b.push('<button class="btn sec" onclick="cambiarEstado(\''+esc(id)+'\')">🔄 Cambiar estado</button>');
+  if(perms.acc_borrar)b.push('<button class="btn" style="background:#dc2626" onclick="borrarRad(\''+esc(id)+'\')">🗑️ Eliminar</button>');
+  modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+kv("Registrado por",r.registrado_por)
+   +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
+   +'<div class="acts">'+(r.pdf_entrada?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_entrada)+'">📎 PDF entrada</a>':'')+(r.pdf_respuesta?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_respuesta)+'">📎 PDF respuesta</a>':'')+b.join("")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
+   +(aud?'<div style="margin-top:14px"><b style="font-size:12px;color:var(--muted)">HISTORIAL</b>'+aud+'</div>':""));
+}
+async function auditar(r,accion,detalle,cols){
+  const aud=[...(r.auditoria||[]),{ts:new Date().toISOString(),accion,usuario:USER.username,detalle}];
+  await escribir("radicados","update",r.id,{...cols,auditoria:aud});
+}
+async function asignarVis(id){
+  const r=_rad[id];
+  try{const us=await listarUsuarios();
+    modal('<h3>👷 Asignar visita — '+esc(r.numero_radicado)+'</h3><label>Visitador</label><select id="av">'+us.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name||u.username)+' ('+esc(u.username)+')</option>').join("")+'</select><div class="acts"><button class="btn" id="avb">Asignar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
+    $("avb").onclick=async()=>{const v=$("av").value;try{
+      await auditar(r,"VISITA_ASIGNADA","Asignada a "+v,{estado:"EN_VISITA",visita_asignada_a:v,fecha_asignacion_visita:ahora()});
+      closeModal();window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}};
+  }catch(e){alert(e.message)}
+}
+function cambiarEstado(id){
+  const r=_rad[id];
+  modal('<h3>🔄 Cambiar estado — '+esc(r.numero_radicado)+'</h3><label>Nuevo estado</label><select id="ce2">'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'"'+(k===r.estado?" selected":"")+'>'+ESTADOS[k][0]+'</option>').join("")+'</select><label>Motivo (opcional)</label><input id="cm"><div class="acts"><button class="btn" id="ceb">Guardar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
+  $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}};
+}
+async function borrarRad(id){
+  const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nEsta acción no se puede deshacer."))return;
+  try{await escribir("radicados","delete",id);closeModal();window._vGo()}catch(e){alert("No se pudo eliminar: "+e.message)}
+}
+function nuevoRad(){
+  const hoy=new Date().toISOString().slice(0,10),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
+  modal('<h3>➕ Nuevo radicado</h3>'+F("nr","N° Radicado *")+F("nf","Fecha radicación física",'type="date" value="'+hoy+'"')+F("nm","Remitente *",'style="text-transform:uppercase"')+F("nc","Cédula",'inputmode="numeric"')+F("nt","Teléfono",'inputmode="tel"')+F("nt2","Teléfono 2",'inputmode="tel"')+F("ne","Email",'inputmode="email"')+F("nd","Dirección",'style="text-transform:uppercase"')+'<label>Proceso destino</label><select id="np">'+["Estratificación","Secretaría de Planeación","Servicios Públicos","Otro"].map(o=>'<option>'+o+'</option>').join("")+'</select>'+F("nre","Responsable")+'<label>Asunto</label><textarea id="na" rows="3"></textarea><div class="est" id="nerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="nb">Guardar radicado</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("nb").onclick=async()=>{
+    const rad=$("nr").value.trim(),rem=$("nm").value.trim().toUpperCase();
+    if(!rad||!rem){$("nerr").textContent="Radicado y remitente son obligatorios";return}
+    if(_rad[sanId(rad)]){$("nerr").textContent="Ese radicado ya existe";return}
+    $("nb").disabled=true;$("nb").textContent="Guardando…";
+    try{
+      const ex=await get("radicados?select=id&id=eq."+encodeURIComponent(sanId(rad))+"&limit=1");
+      if(ex.data.length){$("nerr").textContent="Ese radicado ya existe";$("nb").disabled=false;$("nb").textContent="Guardar radicado";return}
+      const f=$("nf").value;
+      await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
+      closeModal();window._vGo();
+    }catch(e){$("nerr").textContent="No se pudo guardar: "+e.message;$("nb").disabled=false;$("nb").textContent="Guardar radicado"}
+  };
+}
+
+/* ---------- PREDIOS DANE ---------- */
+let _barrios=null;
+async function cargarBarrios(){
+  if(_barrios)return _barrios;
+  try{const {data}=await get("config?select=value&key=eq.barrios&limit=1");_barrios=(data[0]&&data[0].value&&data[0].value.lista)||[]}catch(_){_barrios=[]}
+  return _barrios;
+}
+function barrioDeCodigo(cod,lista){
+  const p=String(cod||"").split("-");const c=(p[4]||"").replace(/\D/g,"").replace(/^0+/,"")||"0"; // 05-154-Z-SEC-BAR-...
+  for(const b of lista){const pref=String(b).trim().split(/[\s\-]+/)[0];if(/^\d+$/.test(pref)&&(pref.replace(/^0+/,"")||"0")===c)return b}
+  return "";
+}
+let _pre={};
+function vPredios(m){
+  $("main").innerHTML='<h2>🏘️ Predios estratificados (DANE)</h2><div class="card"><div class="row"><input id="pq" placeholder="Código catastral (completo o parte) o dirección…"><button class="btn" id="pb">Buscar</button><button class="btn" id="pn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Incluir predio</button></div><div class="est" id="pt"></div></div><div class="est" id="ps"></div><div id="pr"></div>';
+  get("predios?select=predio&limit=1",true).then(r=>{$("pt").textContent=(r.total!=null?r.total.toLocaleString("es-CO"):"?")+" predios en la base"}).catch(()=>{});
+  const go=async()=>{
+    const t=$("pq").value.trim();
+    if(t.length<3){$("ps").textContent="Escriba al menos 3 caracteres.";return}
+    const l="*"+t.replace(/[*,()]/g,"")+"*";
+    $("ps").textContent="Buscando…";
+    try{const [{data},bar]=await Promise.all([get("predios?select=*&or=(predio.ilike."+l+",direccion.ilike."+l+")&order=predio.asc&limit=100"),cargarBarrios()]);
+      _pre={};data.forEach(p=>_pre[p.predio]=p);
+      $("ps").textContent=data.length+" predio(s)"+(data.length===100?" (primeros 100; afine la búsqueda)":"");
+      $("pr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Código catastral</th><th>Dirección</th><th>Barrio</th><th>Estrato</th><th>Origen</th><th>Actualizado</th><th></th></tr></thead><tbody>'
+       +data.map(p=>'<tr><td style="white-space:nowrap">'+esc(p.predio)+'</td><td>'+esc(p.direccion)+'</td><td>'+esc(barrioDeCodigo(p.predio,bar)||"—")+'</td><td><span class="badge b-est">'+esc(p.estrato)+'</span></td><td>'+esc(p.origen)+'</td><td>'+fmtF(p.fecha_actualizado)+'</td><td>'+(perms.acc_predios?'<button class="btn sec" style="padding:6px 12px;font-size:12px" data-p="'+esc(p.predio)+'" onclick="editarPredio(this.dataset.p)">Editar</button>':'')+'</td></tr>').join("")+'</tbody></table></div>':"";
+    }catch(e){$("ps").textContent="Error: "+e.message}
+  };
+  window._pGo=go;$("pb").onclick=go;$("pq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});$("pn").onclick=()=>editarPredio(null);
+  if(!perms.acc_predios)$("pn").classList.add("hidden");
+}
+function editarPredio(cod){
+  const p=cod?_pre[cod]:{};const nuevo=!cod;
+  modal('<h3>'+(nuevo?'➕ Incluir predio':'✏️ Actualizar estrato')+'</h3><label>Código catastral (30 dígitos con guiones)</label><input id="ec" value="'+esc(p.predio||"")+'" '+(nuevo?'':'disabled')+'><label>Dirección</label><input id="ed" value="'+esc(p.direccion||"")+'" style="text-transform:uppercase"><label>Estrato</label><select id="ee2">'+[0,1,2,3,4,5,6].map(n=>'<option'+(String(p.estrato)===String(n)?' selected':'')+'>'+n+'</option>').join("")+'</select>'+(nuevo?'<label>Formulario</label><input id="ef">':'')+'<label>Nota / motivo</label><input id="en" value="'+esc(p.nota||"")+'"><div class="est" id="eerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="eb2">Guardar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("eb2").onclick=async()=>{
+    const c=$("ec").value.trim();if(!c){$("eerr").textContent="Falta el código catastral";return}
+    $("eb2").disabled=true;
+    try{const r=await fetch(SB+"/rest/v1/rpc/caudi_predio_guardar",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,p_predio:c,p_direccion:$("ed").value.trim().toUpperCase(),p_estrato:parseInt($("ee2").value),p_formulario:nuevo?$("ef").value:"",p_nota:$("en").value})});
+      const t=await r.text();if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(_){}throw new Error(m)}
+      closeModal();if($("pq").value.trim().length<3)$("pq").value=c;window._pGo();
+    }catch(e){$("eerr").textContent="No se pudo guardar: "+e.message;$("eb2").disabled=false}
+  };
+}
+
+/* ---------- AJUSTES: USUARIOS Y PERMISOS ---------- */
+const PERM_DEF=[
+ ["🗂️ Acceso a módulos",[["mod_estratificacion","Ver Estratificación / Historial"],["mod_secretaria","Ver Ventanilla única"],["mod_entrega","Ver Entregas"],["mod_dashboard","Ver Dashboard"],["mod_mapa","Ver Mapa"],["mod_ajustes","Ver Ajustes"]]],
+ ["⚡ Acciones",[["acc_generar_pdf","Generar certificados"],["acc_editar_certificado","Editar certificados"],["acc_marcar_firmado","Confirmar firma"],["acc_editar","Editar radicados"],["acc_asignar","Asignar visitas"],["acc_ver_fotos","Ver fotos"],["acc_ver_notas","Ver notas de visita"],["acc_entrega","Marcar entregas"],["acc_consolidado","Exportar consolidado"],["acc_reportes","Generar reportes"],["acc_ver_historial","Ver historial de acciones"],["acc_alertas_visita","Alertas de visita"],["acc_borrar","Borrar registros"]]],
+ ["📥 Portal y predios",[["acc_portal","Gestionar solicitudes del portal"],["acc_portal_eliminar","Eliminar solicitudes del portal"],["acc_predios","Gestionar predios (DANE)"]]],
+ ["🔐 Sistema",[["es_admin_sistema","Administrador (acceso total)"]]]
+];
+let _us={};
+async function vAjustes(m){
+  if(!perms.es_admin_sistema){$("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="card soon"><p>Solo los administradores pueden gestionar usuarios y permisos.</p></div>';return}
+  $("main").innerHTML='<h2>⚙️ Ajustes — Usuarios y permisos</h2><div class="card"><button class="btn" id="un" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo usuario</button></div><div class="est" id="us"></div><div id="ur"></div>';
+  $("un").onclick=()=>editarUsuario(null);
+  window._uGo=async()=>{
+    _usuarios=null;$("us").textContent="Cargando…";
+    try{const lista=await listarUsuarios();_us={};lista.forEach(u=>_us[u.username]=u);
+      $("us").textContent=lista.length+" usuario(s)";
+      $("ur").innerHTML='<div class="card tablewrap"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Cargo</th><th>Área</th><th>Permisos activos</th><th></th></tr></thead><tbody>'
+       +lista.map(u=>{const act=Object.keys(u.permisos||{}).filter(k=>u.permisos[k]).length;
+        return '<tr><td><b>'+esc(u.username)+'</b></td><td>'+esc(u.name)+'</td><td>'+esc((u.extra||{}).cargo)+'</td><td>'+esc(u.area)+'</td><td>'+(u.username==="admin"?"Todos":act+" activos")+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" data-u="'+esc(u.username)+'" onclick="editarUsuario(this.dataset.u)">Editar</button></td></tr>'}).join("")+'</tbody></table></div>';
+    }catch(e){$("us").textContent="Error: "+e.message}
+  };
+  window._uGo();
+}
+function editarUsuario(un){
+  const nuevo=!un,u=nuevo?{permisos:{},extra:{}}:_us[un],esAdmin=un==="admin";
+  const chk=PERM_DEF.map(([t,items])=>'<div style="font-weight:800;color:var(--azul-osc);margin:12px 0 4px;font-size:13px">'+t+'</div>'+items.map(([k,l])=>'<label style="display:flex;gap:8px;align-items:center;margin:3px 0;font-weight:500;color:var(--texto)"><input type="checkbox" style="width:auto" data-k="'+k+'" '+((esAdmin||(u.permisos||{})[k])?"checked":"")+(esAdmin?" disabled":"")+'> '+l+'</label>').join("")).join("");
+  modal('<h3>'+(nuevo?'➕ Nuevo usuario':'✏️ '+esc(un))+'</h3><label>Usuario</label><input id="uu" value="'+esc(u.username||"")+'" '+(nuevo?'':'disabled')+' autocapitalize="none"><label>Nombre completo</label><input id="un2" value="'+esc(u.name||"")+'"><label>Cargo (aparece en el certificado)</label><input id="uc" value="'+esc((u.extra||{}).cargo||"")+'"><label>Área</label><input id="ua" value="'+esc(u.area||"General")+'"><label>'+(nuevo?'Contraseña *':'Nueva contraseña (vacío = no cambiar)')+'</label><input id="up" type="password" autocomplete="new-password">'+chk+'<div class="est" id="uerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="ub">Guardar</button>'+((!nuevo&&!esAdmin&&un!==USER.username)?'<button class="btn" style="background:#dc2626" id="ud">🗑️ Eliminar</button>':'')+'<button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("ub").onclick=async()=>{
+    const user=$("uu").value.trim().toLowerCase();
+    if(!/^[a-z0-9._-]{3,30}$/.test(user)){$("uerr").textContent="Usuario: 3-30 caracteres (letras, números, . _ -)";return}
+    if(nuevo&&_us[user]){$("uerr").textContent="Ese usuario ya existe";return}
+    const pw=$("up").value;if(nuevo&&pw.length<6){$("uerr").textContent="La contraseña debe tener al menos 6 caracteres";return}
+    if(pw&&pw.length<6){$("uerr").textContent="La contraseña debe tener al menos 6 caracteres";return}
+    const p={};document.querySelectorAll("#modal input[data-k]").forEach(c=>{p[c.dataset.k]=c.checked});
+    const row={username:user,name:$("un2").value.trim(),area:$("ua").value.trim()||"General",cargo:$("uc").value.trim()};
+    if(!esAdmin)row.permisos=p;
+    if(pw)row.password=await sha(pw);
+    $("ub").disabled=true;
+    try{await escribir("users",nuevo?"upsert":"update",user,row);
+      if(user===CRED.u&&pw)credSet(user,row.password);
+      closeModal();window._uGo()}
+    catch(e){$("uerr").textContent="No se pudo guardar: "+e.message;$("ub").disabled=false}
+  };
+  if($("ud"))$("ud").onclick=async()=>{if(!confirm("¿Eliminar el usuario "+un+"?\nEsta acción no se puede deshacer."))return;
+    try{await escribir("users","delete",un);closeModal();window._uGo()}catch(e){$("uerr").textContent="No se pudo eliminar: "+e.message}};
+}
+
+/* ---------- CONSOLIDADO (exportar a Excel) ---------- */
+function vConsolidado(m){
+  const y=new Date().getFullYear();
+  $("main").innerHTML='<h2>📑 Consolidado</h2><div class="card"><div class="row"><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Desde</label><input id="cd" type="date" value="'+y+'-01-01"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Hasta</label><input id="ch" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Tipo</label><select id="ct"><option value="">Todos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select></div><button class="btn" id="cx" style="align-self:flex-end">📥 Generar Excel</button></div>'+(perms.acc_consolidado?'':'<div class="est">No tiene permiso para exportar.</div>')+'</div><div class="est" id="cs"></div>';
+  if(!perms.acc_consolidado)$("cx").disabled=true;
+  $("cx").onclick=async()=>{
+    $("cx").disabled=true;const rows=[];
+    try{
+      const d=$("cd").value,h=$("ch").value,t=$("ct").value;
+      let q="history?select=consecutivo,is_comercial,nombre,tipo_id,numero_doc,direccion,barrio,estrato,id_predio,radicado,cert_code,fecha_generacion,generado_por_nombre,entregado,fecha_entrega,telefono_ciudadano,pdf_url&order=fecha_generacion.asc&limit=1000";
+      if(d)q+="&fecha_generacion=gte."+d;if(h)q+="&fecha_generacion=lt."+new Date(new Date(h+"T12:00:00").getTime()+864e5).toISOString().slice(0,10);
+      if(t)q+="&is_comercial=eq."+t;
+      for(let off=0;;off+=1000){
+        $("cs").textContent="Descargando… "+rows.length+" registros";
+        const {data}=await get(q+"&offset="+off);rows.push(...data);if(data.length<1000)break;
+      }
+      if(!rows.length){$("cs").textContent="No hay certificados en ese rango.";return}
+      const hoja=rows.map(r=>({"N°":cons(r),"Tipo":isT(r.is_comercial)?"Comercial":"Estratificación","Titular":r.nombre,"Tipo ID":r.tipo_id,"Documento":r.numero_doc,"Dirección":r.direccion,"Barrio":r.barrio,"Estrato":r.estrato,"Id. predial":r.id_predio,"Radicado":r.radicado,"Código":r.cert_code,"Fecha emisión":fmtF(r.fecha_generacion),"Elaboró":r.generado_por_nombre,"Entregado":isT(r.entregado)?"SÍ":"NO","Fecha entrega":r.fecha_entrega||"","Teléfono":r.telefono_ciudadano||"","PDF":r.pdf_url||""}));
+      const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(hoja);
+      ws["!cols"]=Object.keys(hoja[0]).map(k=>({wch:Math.min(40,Math.max(k.length+2,...hoja.slice(0,200).map(r=>String(r[k]||"").length+2)))}));
+      XLSX.utils.book_append_sheet(wb,ws,"Consolidado");
+      XLSX.writeFile(wb,"Consolidado_CauDi_"+(d||"inicio")+"_a_"+(h||"hoy")+".xlsx");
+      $("cs").innerHTML='<span style="color:#166534;font-weight:600">✅ Excel generado con '+rows.length.toLocaleString("es-CO")+' certificados.</span>';
+    }catch(e){$("cs").textContent="Error: "+e.message}
+    finally{$("cx").disabled=false}
+  };
+}
+
+/* ---------- PORTAL CIUDADANO (solicitudes) ---------- */
+const MOTIVOS=["Los documentos adjuntos están borrosos o ilegibles","Falta el documento del predio (escritura/resolución/ficha catastral)","Falta la copia de la cédula","El documento del predio no es válido (no se acepta compraventa)","Los datos del predio no coinciden con los documentos","La dirección del predio está incompleta o es incorrecta","Documentos incompletos o ilegibles"];
+let _sol={};
+async function rpcAut(fn,extra){
+  const r=await fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,...extra})});
+  const t=await r.text();if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(_){}throw new Error(m)}
+  return t?JSON.parse(t):null;
+}
+const solB=e=>{const x={PENDIENTE:"b-pen",APROBADA:"b-res",RECHAZADA:"b-no",CORREGIDA:"b-vis"}[e]||"b-otr";return '<span class="badge '+x+'">'+esc(e||"—")+'</span>'};
+function vPortal(m){
+  $("main").innerHTML='<h2>📥 Portal ciudadano — Solicitudes</h2><div class="card"><div class="row"><select id="sq"><option value="">Todas</option><option value="PENDIENTE">Pendientes</option><option value="CORREGIDA">Corregidas</option><option value="APROBADA">Aprobadas</option><option value="RECHAZADA">Rechazadas</option></select><button class="btn" id="sb">Actualizar</button></div></div><div class="est" id="ss2"></div><div id="sr"></div>';
+  const go=async()=>{
+    $("ss2").textContent="Cargando…";
+    try{const lista=await rpcAut("caudi_portal_listar",{p_estado:$("sq").value||null});_sol={};lista.forEach(x=>_sol[x.radicado_portal]=x);
+      $("ss2").textContent=lista.length+" solicitud(es)";
+      $("sr").innerHTML=lista.length?'<div class="card tablewrap"><table><thead><tr><th>Solicitud</th><th>Ciudadano</th><th>Cédula</th><th>Dirección</th><th>Barrio</th><th>Estado</th><th>Fecha</th><th></th></tr></thead><tbody>'
+       +lista.map(x=>'<tr><td><b>'+esc(x.radicado_portal)+'</b></td><td>'+esc(x.nombre)+'</td><td>'+esc(x.cedula)+'</td><td>'+esc(x.direccion)+'</td><td>'+esc(x.barrio)+'</td><td>'+solB(x.estado)+'</td><td>'+fmtF(x.fecha_solicitud)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" data-r="'+esc(x.radicado_portal)+'" onclick="verSol(this.dataset.r)">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
+    }catch(e){$("ss2").textContent="Error: "+e.message}
+  };
+  window._sGo=go;$("sb").onclick=go;$("sq").onchange=go;go();
+}
+function verSol(rp){
+  const x=_sol[rp];if(!x)return;
+  const kv=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
+  const lk=(t,u)=>u?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(u)+'">'+t+'</a>':"";
+  let fotos="";const f=x.fotos_urls||{};
+  Object.keys(f).forEach(k=>{[].concat(f[k]).forEach((u,i)=>{fotos+=lk("📷 "+esc(k)+" "+(i+1),u)})});
+  const pend=x.estado==="PENDIENTE"||x.estado==="CORREGIDA";
+  modal('<h3>📥 '+esc(x.radicado_portal)+' '+solB(x.estado)+'</h3>'+kv("Ciudadano",x.nombre)+kv("Cédula",x.cedula)+kv("Teléfono",[x.telefono,x.telefono2].filter(Boolean).join(" / "))+kv("Email",x.email)+kv("Dirección",x.direccion)+kv("Barrio",x.barrio)+kv("Matrícula",x.matricula)+kv("Tipo doc. predio",x.doc_predio_tipo)+kv("Radicado interno",x.radicado_interno)+kv("Motivo rechazo",x.motivo_rechazo)+kv("Revisado por",x.revisado_por)
+   +'<div class="acts">'+lk("📎 Doc. del predio",x.doc_predio_url)+lk("🪪 Cédula",x.doc_cedula_url)+fotos+'</div>'
+   +'<div class="acts">'+(pend?'<button class="btn" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="resolverSol(\''+esc(rp)+'\',\'aprobar\')">✅ Aprobar</button><button class="btn" style="background:#dc2626" onclick="rechazarSol(\''+esc(rp)+'\')">✖ Rechazar</button>':'')+(perms.acc_portal_eliminar?'<button class="btn sec" onclick="resolverSol(\''+esc(rp)+'\',\'eliminar\')">🗑️ Eliminar</button>':'')+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
+   +'<div class="est" style="margin-top:10px">Nota: la web aún no envía el correo al ciudadano. Avísele por teléfono o use la app de escritorio.</div>');
+}
+function rechazarSol(rp){
+  modal('<h3>✖ Rechazar '+esc(rp)+'</h3><label>Motivo</label><select id="sm">'+MOTIVOS.map(m=>'<option>'+esc(m)+'</option>').join("")+'</select><div class="acts"><button class="btn" style="background:#dc2626" id="smb">Rechazar</button><button class="btn sec" onclick="verSol(\''+esc(rp)+'\')">Volver</button></div>');
+  $("smb").onclick=()=>resolverSol(rp,"rechazar",$("sm").value);
+}
+async function resolverSol(rp,accion,motivo){
+  const x=_sol[rp];
+  const msg={aprobar:"¿Aprobar la solicitud "+rp+" de "+(x.nombre||"")+"?\nSe creará el radicado "+rp+" en Ventanilla.",eliminar:"¿Eliminar definitivamente la solicitud "+rp+"?\nNo se puede deshacer.",rechazar:null}[accion];
+  if(msg&&!confirm(msg))return;
+  try{await rpcAut("caudi_portal_resolver",{p_rp:rp,p_accion:accion,p_motivo:motivo||""});closeModal();window._sGo()}
+  catch(e){alert("No se pudo completar: "+e.message)}
+}
+
+/* ---------- EMITIR CERTIFICADO ---------- */
+const CED_PREFIX="05-154-",MAT_PREFIX="015-",CED_LENS=[1,3,3,4,5,4,5];
+const ESTRATOS=["1. Bajo - Bajo","2. Bajo","3. Medio - Bajo","4. Medio","4. Medio (Provisional)","5. Medio - Alto","6. Alto","Comercial"];
+function codigoCatastral(d){const p=[];let c=0;CED_LENS.forEach(L=>{p.push(d.slice(c,c+L));c+=L});return CED_PREFIX+p.join("-")}
+async function vEmitir(m){
+  const bar=await cargarBarrios();
+  $("main").innerHTML='<h2>🖨️ Emitir certificado</h2><div class="card" style="max-width:720px">'
+  +(EMISOR_URL?'':'<div class="est" style="color:#b45309;font-weight:600">⚠️ El servidor de emisión aún no está configurado. Mientras tanto emita desde la app de escritorio.</div>')
+  +'<label class="lb">Radicado (opcional — trae los datos del solicitante)</label><div class="row"><input id="er" placeholder="Ej: V-2026-00012"><button class="btn sec" id="erb">Buscar</button></div><div class="est" id="erm"></div>'
+  +'<label class="lb">Nombre del titular *</label><input id="en" style="text-transform:uppercase">'
+  +'<div class="row"><div><label class="lb">Tipo de documento</label><select id="et"><option>Cédula de Ciudadanía</option><option>NIT</option><option>Cédula Extranjería</option></select></div><div><label class="lb">Número *</label><input id="ed" inputmode="numeric"></div></div>'
+  +'<label class="lb">Predio</label><div class="row"><select id="em"><option value="cat">Cédula catastral</option><option value="mat">Matrícula inmobiliaria</option></select><input id="ep" inputmode="numeric" placeholder="25 dígitos de la ficha catastral"></div><div class="est" id="epm"></div>'
+  +'<label class="lb">Barrio *</label><select id="eb"><option value="">— Seleccione —</option>'+bar.map(b=>'<option>'+esc(b)+'</option>').join("")+'</select>'
+  +'<div id="esw" class="hidden"><label class="lb">Sector</label><input id="es" placeholder="Ej: 3"></div>'
+  +'<label class="lb">Dirección *</label><input id="edr" style="text-transform:uppercase">'
+  +'<div class="row"><div><label class="lb">Estrato *</label><select id="ee3">'+ESTRATOS.map(e=>'<option>'+e+'</option>').join("")+'</select></div><div style="display:flex;align-items:flex-end"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="eru" style="width:auto"> Predio rural</label></div></div>'
+  +'<div class="row"><div><label class="lb">Correo del ciudadano (opcional)</label><input id="eem" inputmode="email"></div><div><label class="lb">Teléfono (opcional)</label><input id="etl" inputmode="tel"></div></div>'
+  +'<div class="est" id="eerr2" style="color:#b91c1c;font-weight:600"></div><div class="acts"><button class="btn" id="eg">🖨️ Generar certificado</button></div><div id="eres"></div></div>';
+  document.querySelectorAll(".lb").forEach(l=>{l.style.cssText="font-size:12px;font-weight:700;color:var(--muted);display:block;margin:12px 0 4px"});
+  const barSel=()=>{const v=$("eb").value.toUpperCase();$("esw").classList.toggle("hidden",!(v.includes("MALVINAS")||v.includes("[S]")))};
+  $("eb").onchange=barSel;
+  // radicado -> datos
+  const buscarRad=async()=>{
+    const r=$("er").value.trim();if(!r)return;$("erm").textContent="Buscando…";
+    try{const {data}=await get("radicados?select=remitente,cedula,direccion,barrio,telefono,email,estado&id=eq."+encodeURIComponent(sanId(r))+"&limit=1");
+      if(!data.length){$("erm").textContent="Radicado no encontrado (puede emitir sin radicado).";return}
+      const x=data[0];if(x.remitente)$("en").value=x.remitente.toUpperCase();if(x.cedula)$("ed").value=x.cedula;if(x.direccion)$("edr").value=x.direccion.toUpperCase();if(x.telefono)$("etl").value=x.telefono;if(x.email)$("eem").value=x.email;
+      $("erm").innerHTML='<span style="color:#166534;font-weight:600">✓ Datos traídos del radicado ('+esc(x.estado)+')</span>';
+    }catch(e){$("erm").textContent="Error: "+e.message}
+  };
+  $("erb").onclick=buscarRad;$("er").addEventListener("keydown",e=>{if(e.key==="Enter")buscarRad()});
+  // ficha catastral -> barrio + dirección + estrato
+  let ult="";
+  $("ep").addEventListener("input",async()=>{
+    if($("em").value!=="cat")return;
+    const d=$("ep").value.replace(/\D/g,"");$("epm").textContent=d.length+" / 25 dígitos";
+    if(d.length!==25||d===ult)return;ult=d;
+    const cod=codigoCatastral(d);$("epm").textContent="Código: "+cod+" — buscando predio…";
+    const b=barrioDeCodigo(cod,bar);if(b){$("eb").value=b;barSel()}
+    try{const {data}=await get("predios?select=direccion,estrato&predio=eq."+encodeURIComponent(cod)+"&limit=1");
+      if(data.length){const p=data[0];if(p.direccion)$("edr").value=String(p.direccion).toUpperCase();
+        const op=[...$("ee3").options].find(o=>o.text.trim().startsWith(String(p.estrato)));if(op)$("ee3").value=op.text;
+        $("epm").innerHTML='<span style="color:#166534;font-weight:600">✓ Predio encontrado · Estrato '+esc(p.estrato)+(b?' · Barrio '+esc(b):'')+'</span>'}
+      else $("epm").innerHTML='<span style="color:#b45309">Predio no encontrado — complete a mano'+(b?' · Barrio '+esc(b):'')+'</span>';
+    }catch(e){$("epm").textContent="Error: "+e.message}
+  });
+  $("em").onchange=()=>{$("ep").placeholder=$("em").value==="cat"?"25 dígitos de la ficha catastral":"Número de matrícula";$("ep").value="";$("epm").textContent="";ult=""};
+  $("eg").onclick=async()=>{
+    const er=$("eerr2");er.textContent="";$("eres").innerHTML="";
+    if(!EMISOR_URL){er.textContent="El servidor de emisión no está configurado todavía.";return}
+    const nom=$("en").value.trim(),num=$("ed").value.trim(),dir=$("edr").value.trim(),brr=$("eb").value;
+    if(!nom||!num||!dir||!brr){er.textContent="Complete nombre, número de documento, barrio y dirección.";return}
+    let idp,lab;const pv=$("ep").value.trim();
+    if($("em").value==="cat"){const d=pv.replace(/\D/g,"");if(d.length!==25){er.textContent="La cédula catastral debe tener 25 dígitos.";return}idp=codigoCatastral(d);lab="Cédula catastral"}
+    else{if(!pv){er.textContent="Falta la matrícula.";return}idp=MAT_PREFIX+pv;lab="Matrícula Inmobiliaria"}
+    let b=brr.toUpperCase();b=b.includes(" - ")?b.split(" - ").slice(1).join(" - ").trim():b;b=b.replace(" [S]","").trim();
+    if((b.includes("MALVINAS")||brr.toUpperCase().includes("[S]"))&&$("es").value.trim()){let sc=$("es").value.trim();if(!/^sector/i.test(sc))sc="sector "+sc;b+=" "+sc}
+    const est=$("ee3").value;
+    const tipo=est.includes("Comercial")?"comercial":($("eru").checked?"rural":"residencial");
+    if(!confirm("¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
+    $("eg").disabled=true;$("eg").textContent="Generando… (puede tardar hasta 1 minuto si el servidor estaba dormido)";
+    try{
+      const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/emitir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,datos:{tipo_plantilla:tipo,radicado:$("er").value.trim(),nombre:nom,tipo_doc:$("et").value,numero:num,barrio:b,direccion:dir,estrato:est,label_predio:lab,id_predio:idp,email:$("eem").value.trim(),telefono:$("etl").value.trim()}})});
+      const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||("Error "+r.status));
+      $("eres").innerHTML='<div class="card" style="border:2px solid #10b981;margin-top:14px"><b>✅ Certificado N° '+esc(j.consecutivo)+' generado</b><div class="est">Código de verificación: '+esc(j.cert_code)+'</div><div class="acts"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(j.pdf_url)+'">📄 Abrir PDF</a><button class="btn sec" onclick="ir(\'emitir\')">Nuevo certificado</button></div></div>';
+    }catch(e){er.textContent="No se pudo generar: "+e.message}
+    finally{$("eg").disabled=false;$("eg").textContent="🖨️ Generar certificado"}
+  };
+}
+
+/* ---------- MAPA (usa mapa.html, solo lectura con la llave pública) ---------- */
+function vMapa(m){
+  $("main").innerHTML='<h2>🗺️ Mapa de Caucasia</h2><iframe src="mapa.html" title="Mapa" style="width:100%;height:calc(100vh - 120px);min-height:420px;border:0;border-radius:14px;background:var(--surface)"></iframe>';
+}
+
+/* ---------- DASHBOARD ---------- */
+async function cnt(f){const r=await get("history?select=consecutivo"+(f?"&"+f:"")+"&limit=1",true);return r.total??0}
+async function vDashboard(m){
+  $("main").innerHTML='<h2>📊 Dashboard</h2><div class="kpis" id="k"><div class="est">Calculando…</div></div><div class="card" id="dm"></div>';
+  try{
+    const y=new Date().getFullYear(),mo=String(new Date().getMonth()+1).padStart(2,"0");
+    const [tot,est,com,entr,anio,mes]=await Promise.all([
+      cnt(),cnt("is_comercial=eq.false"),cnt("is_comercial=eq.true"),cnt("entregado=eq.true"),
+      cnt("fecha_generacion=gte."+y+"-01-01"),cnt("fecha_generacion=gte."+y+"-"+mo+"-01")]);
+    const K=(n,l)=>'<div class="kpi"><div class="n">'+n.toLocaleString("es-CO")+'</div><div class="l">'+l+'</div></div>';
+    $("k").innerHTML=K(tot,"Certificados totales")+K(anio,"Emitidos en "+y)+K(mes,"Emitidos este mes")+K(est,"Estratificación")+K(com,"Comerciales")+K(entr,"Entregados")+K(tot-entr,"Pendientes de entrega");
+    const r=[];for(let e=1;e<=6;e++)r.push(cnt("is_comercial=eq.false&estrato=eq."+e));
+    const v=await Promise.all(r),mx=Math.max(...v,1);
+    $("dm").innerHTML='<b>Certificados por estrato</b><div style="margin-top:10px">'+v.map((n,i)=>'<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px"><span style="width:70px">Estrato '+(i+1)+'</span><div style="flex:1;background:var(--borde);border-radius:6px;overflow:hidden"><div style="width:'+(n/mx*100)+'%;background:#2563eb;height:18px"></div></div><b style="width:50px;text-align:right">'+n+'</b></div>').join("")+'</div>';
+  }catch(e){$("k").innerHTML='<div class="est">Error: '+esc(e.message)+'</div>'}
+}
+
+/* ---------- INICIO ---------- */
+(function(){try{const s=ss("caudi_user"),c=ss("caudi_cred");if(s&&c){CRED=JSON.parse(c);entrar(JSON.parse(s));return}}catch(_){} $("lu").focus()})();
+</script>
+</body>
+</html>
