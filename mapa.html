@@ -92,11 +92,17 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 async function sbGet(qs){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${qs}`, {
-    headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`}
-  });
+  let c=null; try{ c=JSON.parse(sessionStorage.getItem("caudi_cred")||"null"); }catch(_){}
+  if(!c) throw new Error("Sesión no iniciada: abra el mapa desde CauDi Web");
+  const m=/^(radicados|history)\?([\s\S]*)$/.exec(qs);
+  const url = m ? `${SUPABASE_URL}/rest/v1/rpc/caudi_get` : `${SUPABASE_URL}/rest/v1/${qs}`;
+  const opt = m ? {method:"POST", headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`,"Content-Type":"application/json"},
+      body:JSON.stringify({p_u:c.u,p_p:c.h,p_table:m[1],p_pairs:[...new URLSearchParams(m[2].replace(/\+/g,"%2B"))],p_count:false})}
+    : {headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`}};
+  const r = await fetch(url, opt);
   if(!r.ok) throw new Error(`Supabase ${r.status}`);
-  return r.json();
+  const j = await r.json();
+  return m ? j.data : j;
 }
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
