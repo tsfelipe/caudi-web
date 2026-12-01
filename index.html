@@ -398,7 +398,7 @@ async function listarUsuarios(){
 }
 const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria,fotos_visita,extra";
 function vVentanilla(m){
-  $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button></div></div><div class="est" id="vs"></div><div id="vr"></div>';
+  $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button>'+(perms.acc_editar?'<button class="btn sec" id="vimp">📥 Importar desde Excel</button><input type="file" id="vif" accept=".xlsx,.xls" class="hidden">':'')+'</div></div><div class="est" id="vs"></div><div id="vr"></div>';
   const go=async()=>{
     const t=$("vq").value.trim(),e=$("ve").value;
     let q="radicados?select="+RCOLS+"&order=updated_at.desc.nullslast&limit=100";
@@ -411,7 +411,7 @@ function vVentanilla(m){
         +data.map(r=>'<tr><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
     }catch(err){$("vs").textContent="Error: "+err.message}
   };
-  window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
+  window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;if($("vimp")){$("vimp").onclick=()=>{$("vif").value="";$("vif").click()};$("vif").onchange=()=>{const f=$("vif").files[0];if(f)importarRad(f)}};$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
 }
 function verRad(id){
   const r=_rad[id];if(!r)return;
@@ -433,6 +433,30 @@ function verRad(id){
    +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
    +'<div class="acts">'+(r.pdf_entrada?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_entrada)+'">📎 PDF entrada</a>':'')+(r.pdf_respuesta?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_respuesta)+'">📎 PDF respuesta</a>':'')+b.join("")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
    +(aud?'<div style="margin-top:14px"><b style="font-size:12px;color:var(--muted)">HISTORIAL</b>'+aud+'</div>':""));
+}
+async function importarRad(file){
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{defval:"",raw:false});
+    if(!rows.length){alert("El archivo no tiene filas de datos.");return}
+    const norm=k=>String(k).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const data=rows.map(r=>{const o={};Object.keys(r).forEach(k=>o[norm(k)]=String(r[k]).trim());return o});
+    const falt=["remitente","cedula","telefono","direccion"].filter(c=>!(c in data[0]));
+    if(falt.length){alert("El Excel no tiene estas columnas requeridas:\n"+falt.join(", ")+"\n\nColumnas encontradas: "+Object.keys(data[0]).join(", ")+"\n\nColumnas esperadas: Remitente, Cedula, Telefono, Direccion, Email, Barrio, Proceso_Destino, Asunto");return}
+    const buenas=data.filter(r=>r.remitente&&r.cedula);
+    if(!confirm("Se importarán "+buenas.length+" radicados"+(data.length-buenas.length?" ("+(data.length-buenas.length)+" filas sin remitente o cédula se omiten)":"")+".\n¿Continuar?"))return;
+    const hoy=new Date().toISOString().slice(0,10),venc=sumarHab(hoy,15),yy=String(new Date().getFullYear()%100);
+    let ok=0;const err=[];const base=Date.now();
+    $("vs").textContent="Importando…";
+    for(let i=0;i<buenas.length;i++){
+      const r=buenas[i];const rad=yy+String(base+i).slice(-7);
+      try{await escribir("radicados","upsert",rad,{id:rad,numero_radicado:rad,fecha_radicacion_fisica:hoy,fecha_registro_app:ahora(),fecha_vencimiento:venc,remitente:r.remitente.toUpperCase(),cedula:r.cedula,telefono:r.telefono||"",email:r.email||"",direccion:(r.direccion||"").toUpperCase(),barrio:r.barrio||"",asunto:r.asunto||"",proceso_destino:r.proceso_destino||"Estratificación",estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Importado desde Excel (web)"}],fotos_visita:{},extra:{importado_excel:true}});ok++}
+      catch(e){err.push("Fila "+(i+2)+": "+String(e.message).slice(0,60))}
+      $("vs").textContent="Importando… "+(i+1)+" / "+buenas.length;
+    }
+    alert("✅ Importados: "+ok+" radicados"+(err.length?"\n\n⚠️ "+err.length+" errores:\n"+err.slice(0,5).join("\n"):""));
+    window._vGo&&window._vGo();
+  }catch(e){alert("Error al importar: "+e.message)}
 }
 async function flujoCert(id,paso){
   const r=_rad[id];if(!r)return;
