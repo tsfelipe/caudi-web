@@ -140,6 +140,14 @@ async function rpc(fn,body){
   return r.json();
 }
 async function get(path,count){
+  const mm=/^(radicados|history)\?([\s\S]*)$/.exec(path);
+  if(mm){
+    if(!CRED)throw new Error("Sesión expirada, vuelva a ingresar");
+    const pairs=[...new URLSearchParams(mm[2].replace(/\+/g,"%2B"))];
+    const rr=await fetch(SB+"/rest/v1/rpc/caudi_get",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,p_table:mm[1],p_pairs:pairs,p_count:!!count})});
+    if(!rr.ok)throw new Error("HTTP "+rr.status+" "+(await rr.text()).slice(0,150));
+    const jj=await rr.json();return {data:jj.data,total:jj.total};
+  }
   const h={...H}; if(count)h.Prefer="count=exact";
   const r=await fetch(SB+"/rest/v1/"+path,{headers:h});
   if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,150));
@@ -761,7 +769,7 @@ async function generarExpediente(rp,silencioso){
   const f=new File([blob],"expediente.pdf",{type:"application/pdf"});
   const url=await subirCloudinary(f,"caudi/radicados/expedientes/"+sanId(rp),"expediente");
   // vincular al radicado creado por la aprobación
-  const q=await get("radicados?select=id&or=(id.eq."+encodeURIComponent(sanId(rp))+",radicado_portal.eq."+encodeURIComponent(rp)+")&limit=1");
+  const q=await get("radicados?select=id&id=eq."+encodeURIComponent(sanId(rp))+"&limit=1");
   if(q.data[0])await escribir("radicados","update",q.data[0].id,{pdf_entrada:url});
   return url;
 }
