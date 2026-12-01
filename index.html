@@ -189,6 +189,7 @@ const MODS=[
  {id:"predios",ico:"🏘️",txt:"Predios DANE",perm:"acc_predios",fn:vPredios},
  {id:"mapa",ico:"🗺️",txt:"Mapa",perm:"mod_mapa",fn:vMapa},
  {id:"portal",ico:"📥",txt:"Portal ciudadano",perm:"acc_portal",fn:vPortal},
+ {id:"papelera",ico:"🗑️",txt:"Papelera",perm:"acc_borrar",fn:vPapelera},
  {id:"ajustes",ico:"⚙️",txt:"Ajustes",perm:"mod_ajustes",fn:vAjustes},
 ];
 function entrar(u){
@@ -241,13 +242,14 @@ function tabla(rows,extra){
 const PAG=50;
 function vHistorial(m){
   let pg=0,fil="",tipo="",ent="";
-  $("main").innerHTML='<h2>📚 Historial de certificados</h2><div class="card"><div class="row"><input id="hq" placeholder="Filtrar…"><select id="ht"><option value="">Todos los tipos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select><select id="he"><option value="">Entregados y pendientes</option><option value="true">Entregados</option><option value="false">Pendientes</option></select><button class="btn" id="hb">Aplicar</button></div></div><div class="est" id="hs"></div><div id="hr"></div><div class="row" style="margin-top:6px"><button class="btn sec" id="hp">← Anterior</button><button class="btn sec" id="hn">Siguiente →</button></div>';
+  $("main").innerHTML='<h2>📚 Historial de certificados</h2><div class="card"><div class="row"><input id="hq" placeholder="Filtrar…"><select id="ht"><option value="">Todos los tipos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select><select id="he"><option value="">Entregados y pendientes</option><option value="true">Entregados</option><option value="false">Pendientes</option></select><button class="btn" id="hb">Aplicar</button><button class="btn sec" id="hx">⬇ Exportar CSV</button></div></div><div class="est" id="hs"></div><div id="hr"></div><div class="row" style="margin-top:6px"><button class="btn sec" id="hp">← Anterior</button><button class="btn sec" id="hn">Siguiente →</button></div>';
   const load=async()=>{
     $("hs").textContent="Cargando…";
     let q="history?select="+COLS+"&order=fecha_generacion.desc.nullslast&limit="+PAG+"&offset="+(pg*PAG);
     if(fil)q+="&"+orFiltro(fil);if(tipo)q+="&is_comercial=eq."+tipo;if(ent)q+="&entregado=eq."+ent;
     try{const {data,total}=await get(q,true);
-      $("hr").innerHTML=data.length?tabla(data):"";
+      _hrows={};data.forEach(d=>_hrows[d.id]=d);
+      $("hr").innerHTML=data.length?tabla(data,perms.acc_borrar?(d=>'<button class="btn sec" style="padding:5px 10px;font-size:12px;color:#b91c1c" onclick="borrarCert(\''+esc(d.id)+'\')">🗑️ Borrar</button>'):null):"";
       const a=pg*PAG+1,b=pg*PAG+data.length;
       $("hs").textContent=data.length?("Mostrando "+a+"–"+b+" de "+(total??"?")+" certificados"):"Sin resultados.";
       $("hp").disabled=pg===0;$("hn").disabled=total!=null?b>=total:data.length<PAG;
@@ -256,7 +258,45 @@ function vHistorial(m){
   $("hb").onclick=()=>{fil=$("hq").value.trim();tipo=$("ht").value;ent=$("he").value;pg=0;load()};
   $("hq").addEventListener("keydown",e=>{if(e.key==="Enter")$("hb").click()});
   $("hp").onclick=()=>{pg--;load()};$("hn").onclick=()=>{pg++;load()};
+  $("hx").onclick=async()=>{
+    $("hs").textContent="Preparando CSV…";
+    try{let q="history?select="+COLS+"&order=fecha_generacion.desc.nullslast&limit=5000";
+      if(fil)q+="&"+orFiltro(fil);if(tipo)q+="&is_comercial=eq."+tipo;if(ent)q+="&entregado=eq."+ent;
+      const {data}=await get(q);const cols=COLS.split(",").filter(c=>c!=="id");
+      const cell=v=>{v=v==null?"":String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+      const csv="\ufeff"+cols.join(",")+"\n"+data.map(r=>cols.map(c=>cell(r[c])).join(",")).join("\n");
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="historial_certificados.csv";a.click();
+      $("hs").textContent=data.length+" certificados exportados.";
+    }catch(e){$("hs").textContent="Error: "+e.message}
+  };
   load();
+  window._hGo=load;
+}
+let _hrows={};
+async function borrarCert(id){
+  const d=_hrows[id];if(!d)return;
+  if(!confirm("¿Borrar el certificado N° "+cons(d)+" de "+d.nombre+"?\nPasará a la Papelera y podrá restaurarse."))return;
+  try{await escribir("history","delete",id);toast("Certificado enviado a la Papelera",true);window._hGo()}catch(e){alert("No se pudo borrar: "+e.message)}
+}
+/* ---------- PAPELERA ---------- */
+async function papelera(accion,id){
+  const r=await fetch(SB+"/rest/v1/rpc/caudi_papelera",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h,p_accion:accion,p_id:id||null})});
+  const t=await r.text();if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(_){}throw new Error(m)}return JSON.parse(t);
+}
+async function vPapelera(m){
+  $("main").innerHTML='<h2>🗑️ Papelera</h2><div class="card"><div class="est">Lo que se borra en CauDi (radicados y certificados) queda aquí y se puede restaurar.</div>'+(perms.es_admin_sistema?'<div class="acts"><button class="btn sec" id="pv" style="color:#b91c1c">Vaciar papelera</button></div>':'')+'</div><div class="est" id="ps"></div><div id="pr"></div>';
+  const go=async()=>{
+    $("ps").textContent="Cargando…";
+    try{const l=await papelera("listar");window._pap={};l.forEach(x=>_pap[x.id]=x);
+      $("ps").textContent=l.length+" elemento(s) en la papelera";
+      $("pr").innerHTML=l.length?'<div class="card tablewrap"><table><thead><tr><th>Tipo</th><th>Detalle</th><th>Borrado</th><th></th></tr></thead><tbody>'+l.map(x=>{const g=x.registro||{};
+        const det=x.tabla==="history"?("Certificado N° "+(g.consecutivo||"")+" — "+(g.nombre||"")+" "+(g.numero_doc||"")):("Radicado "+(g.numero_radicado||g.id||"")+" — "+(g.remitente||"")+" "+(g.cedula||""));
+        return '<tr><td>'+(x.tabla==="history"?"Certificado":"Radicado")+'</td><td>'+esc(det)+'</td><td>'+fmtF(x.borrado_en)+'</td><td><button class="btn sec" style="padding:5px 10px;font-size:12px" data-r="'+esc(x.id)+'">↩️ Restaurar</button></td></tr>'}).join("")+'</tbody></table></div>':"";
+      $("pr").querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Restaurar este elemento?"))return;try{await papelera("restaurar",b.dataset.r);toast("Restaurado",true);go()}catch(e){toast("Error: "+e.message)}});
+    }catch(e){$("ps").textContent="Error: "+e.message}
+  };
+  if($("pv"))$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{await papelera("vaciar");toast("Papelera vaciada",true);go()}catch(e){toast("Error: "+e.message)}};
+  go();
 }
 
 /* ---------- ENTREGAS ---------- */
