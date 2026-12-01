@@ -168,6 +168,19 @@ async function doLogin(e){
   finally{b.disabled=false;b.textContent="Ingresar";$("lp").value=""}
   return false;
 }
+function miClave(){
+  modal('<h3>🔑 Cambiar mi clave</h3><label>Clave actual</label><input id="kc" type="password" autocomplete="current-password"><label>Clave nueva (mínimo 6 caracteres)</label><input id="kn" type="password" autocomplete="new-password"><label>Repita la clave nueva</label><input id="kr" type="password" autocomplete="new-password"><div class="est" id="ke" style="color:#b91c1c;font-weight:600"></div><div class="acts"><button class="btn" id="kg">Cambiar clave</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("kg").onclick=async()=>{
+    const c=$("kc").value,n=$("kn").value,r=$("kr").value;
+    if(await sha(c)!==CRED.h){$("ke").textContent="La clave actual no es correcta.";return}
+    if(n.length<6){$("ke").textContent="La clave nueva debe tener al menos 6 caracteres.";return}
+    if(n!==r){$("ke").textContent="Las claves nuevas no coinciden.";return}
+    if(n===c){$("ke").textContent="La clave nueva debe ser distinta de la actual.";return}
+    $("kg").disabled=true;
+    try{const nh=await sha(n);await rpc("caudi_cambiar_clave",{p_u:CRED.u,p_p:CRED.h,p_nueva:nh});credSet(CRED.u,nh);closeModal();toast("Clave cambiada. Úsela en su próximo ingreso.",true)}
+    catch(e){$("ke").textContent="No se pudo cambiar: "+e.message;$("kg").disabled=false}
+  };
+}
 function salir(){ss("caudi_user",null);ss("caudi_cred",null);CRED=null;USER=null;$("app").classList.add("hidden");$("login").classList.remove("hidden");$("lu").focus()}
 
 function calcPerms(u){
@@ -198,7 +211,7 @@ function entrar(u){
   const vis=MODS.filter(m=>!m.perm||perms[m.perm]);
   $("nav").innerHTML='<div class="brand">🏛️ CAUDI<small>Caucasia Digital · Web</small></div>'
    +vis.map(m=>'<button class="m" id="m_'+m.id+'" onclick="ir(\''+m.id+'\')">'+m.ico+' '+m.txt+'</button>').join("")
-   +'<div class="user"><b>'+esc(u.name||u.username)+'</b>'+esc(u.area||"")+'<br><button onclick="salir()">Cerrar sesión</button></div>';
+   +'<div class="user"><b>'+esc(u.name||u.username)+'</b>'+esc(u.area||"")+'<br><button onclick="miClave()">🔑 Mi clave</button> <button onclick="salir()">Cerrar sesión</button></div>';
   ir(vis[0].id);
 }
 function ir(id){
