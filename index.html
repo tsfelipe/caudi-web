@@ -305,7 +305,7 @@ async function listarUsuarios(){
   const r=await fetch(SB+"/rest/v1/rpc/caudi_listar_usuarios",{method:"POST",headers:H,body:JSON.stringify({p_u:CRED.u,p_p:CRED.h})});
   if(!r.ok)throw new Error("No se pudo cargar usuarios");return _usuarios=await r.json();
 }
-const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria,fotos_visita,notas_visita,visita_recibida_por,intentos_contacto";
+const RCOLS="id,numero_radicado,estado,remitente,cedula,direccion,barrio,telefono,telefono2,email,asunto,proceso_destino,responsable,fecha_radicacion_fisica,fecha_registro_app,fecha_vencimiento,registrado_por,visita_asignada_a,fecha_asignacion_visita,pdf_entrada,pdf_respuesta,auditoria,fotos_visita,extra";
 function vVentanilla(m){
   $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button></div></div><div class="est" id="vs"></div><div id="vr"></div>';
   const go=async()=>{
@@ -314,7 +314,7 @@ function vVentanilla(m){
     if(e)q+="&estado=eq."+e;
     if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion"].map(c=>c+".ilike."+l).join(",")+")"}
     $("vs").textContent="Cargando…";
-    try{const {data}=await get(q);_rad={};data.forEach(r=>_rad[r.id]=r);
+    try{const {data}=await get(q);_rad={};data.forEach(r=>{const x=r.extra||{};delete r.extra;Object.keys(x).forEach(k=>{if(r[k]==null)r[k]=x[k]});_rad[r.id]=r});
       $("vs").textContent=data.length+" radicado(s)"+(data.length===100?" (mostrando los 100 más recientes; afine la búsqueda)":"");
       $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>Remitente</th><th>Cédula</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
         +data.map(r=>'<tr><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
