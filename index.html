@@ -209,8 +209,19 @@ const MODS=[
  {id:"auditoria",ico:"🧾",txt:"Auditoría",perm:"es_admin_sistema",fn:vAuditoria},
  {id:"ajustes",ico:"⚙️",txt:"Ajustes",perm:"mod_ajustes",fn:vAjustes},
 ];
+/* ===== Mantener despierto el servidor de emisión y cerrar sesión por inactividad ===== */
+let _ultAct=Date.now(),_idleT=null,_pingT=null;
+function despertarEmisor(){
+  const ping=()=>{try{fetch(EMISOR_URL.replace(/\/$/,"")+"/",{cache:"no-store"}).catch(()=>{})}catch(_){}};
+  ping();clearInterval(_pingT);_pingT=setInterval(()=>{if(USER)ping()},9*60*1000);
+}
+function iniciarInactividad(){
+  const MAXMIN=30;_ultAct=Date.now();
+  if(!window._actOn){window._actOn=1;["mousemove","keydown","click","touchstart","scroll"].forEach(ev=>addEventListener(ev,()=>{_ultAct=Date.now()},{passive:true}))}
+  clearInterval(_idleT);_idleT=setInterval(()=>{if(USER&&Date.now()-_ultAct>MAXMIN*60*1000){clearInterval(_idleT);clearInterval(_pingT);salir();try{toast("Sesión cerrada por inactividad ("+MAXMIN+" min).",false)}catch(_){}}},30000);
+}
 function entrar(u){
-  USER=u;perms=calcPerms(u);cargarFestivos();
+  USER=u;perms=calcPerms(u);cargarFestivos();despertarEmisor();iniciarInactividad();
   $("login").classList.add("hidden");$("app").classList.remove("hidden");
   const vis=MODS.filter(m=>!m.perm||perms[m.perm]);
   $("nav").innerHTML='<div class="brand">🏛️ CAUDI<small>Caucasia Digital · Web</small></div>'
@@ -256,7 +267,7 @@ function tabla(rows,extra){
 }
 
 /* ---------- HISTORIAL (paginado completo) ---------- */
-const PAG=50;
+const PAG=1000;
 function vHistorial(m){
   let pg=0,fil="",tipo="",ent="";
   $("main").innerHTML='<h2>📚 Historial de certificados</h2><div class="card"><div class="row"><input id="hq" placeholder="Filtrar…"><select id="ht"><option value="">Todos los tipos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select><select id="he"><option value="">Entregados y pendientes</option><option value="true">Entregados</option><option value="false">Pendientes</option></select><button class="btn" id="hb">Aplicar</button><button class="btn sec" id="hx">⬇ Exportar CSV</button></div></div><div class="est" id="hs"></div><div id="hr"></div><div class="row" style="margin-top:6px"><button class="btn sec" id="hp">← Anterior</button><button class="btn sec" id="hn">Siguiente →</button></div>';
