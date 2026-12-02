@@ -192,6 +192,7 @@ function calcPerms(u){
 
 /* ---------- MENÚ ---------- */
 const MODS=[
+ {id:"inicio",ico:"🏠",txt:"Inicio",perm:null,fn:vInicio},
  {id:"consulta",ico:"🔎",txt:"Consulta",perm:null,fn:vConsulta},
  {id:"buscar",ico:"🔍",txt:"Búsqueda global",perm:null,fn:vBuscar},
  {id:"emitir",ico:"🖨️",txt:"Emitir certificado",perm:"acc_generar_pdf",fn:vEmitir},
@@ -368,13 +369,13 @@ function vEntrega(m){
   $("main").innerHTML='<h2>📦 Entregas</h2><div class="card"><div class="row"><input id="eq" placeholder="Buscar por cédula, nombre, radicado…"><select id="ee"><option value="false">Pendientes de entrega</option><option value="true">Ya entregados</option></select><button class="btn" id="eb">Buscar</button></div>'+(puede?'':'<div class="est">Solo lectura: no tiene permiso para marcar entregas.</div>')+'</div><div class="est" id="es"></div><div id="er"></div>';
   const go=async()=>{
     const t=$("eq").value.trim(),ent=$("ee").value;
-    let q="history?select="+COLS+",extra&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=1000"+(t.length>=2?"&"+orFiltro(t):"");
+    let q="history?select="+COLS+",extra,telefono_ciudadano&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=1000"+(t.length>=2?"&"+orFiltro(t):"");
     $("es").textContent="Cargando…";
     try{const {data}=await get(q);_entRows={};data.forEach(d=>_entRows[d.id]=d);
       $("es").textContent=data.length+(ent==="false"?" pendiente(s) de entrega":" entregado(s)");
       $("er").innerHTML=data.length?tabla(data,puede?(d=>isT(d.entregado)
         ?'<button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="revertir(\''+esc(d.id)+'\')">Revertir</button>'
-        :'<button class="btn" style="padding:6px 12px;font-size:12px" onclick="entregar(\''+esc(d.id)+'\')">Marcar entregado</button>'):null):"";
+        :'<button class="btn" style="padding:6px 12px;font-size:12px" onclick="entregar(\''+esc(d.id)+'\')">Marcar entregado</button> <button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="avisarCertWA(\''+esc(d.id)+'\')">💬 Avisar</button>'):null):"";
     }catch(e){$("es").textContent="Error: "+e.message}
   };
   window._entGo=go;
@@ -429,7 +430,7 @@ function vVentanilla(m){
         +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
     }catch(err){$("vs").textContent="Error: "+err.message}
   };
-  window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;if($("vimp")){$("vimp").onclick=()=>{$("vif").value="";$("vif").click()};$("vif").onchange=()=>{const f=$("vif").files[0];if(f)importarRad(f)}};$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
+  if(window._ventFiltro){$("ve").value=window._ventFiltro;window._ventFiltro=null}window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;if($("vimp")){$("vimp").onclick=()=>{$("vif").value="";$("vif").click()};$("vif").onchange=()=>{const f=$("vif").files[0];if(f)importarRad(f)}};$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
 }
 function abrirEnEmisor(id){
   const r=_rad[id];if(!r)return;
@@ -449,11 +450,12 @@ function verRad(id){
   if(r.estado==="PENDIENTE_FIRMA"&&perms.acc_marcar_firmado)b.push('<button class="btn" style="background:#059669" onclick="flujoCert(\''+esc(id)+'\',\'firmado\')">✍️ Marcar como firmado</button>');
   if(["EN_ELABORACION","PENDIENTE_FIRMA","RESUELTO"].includes(r.estado)&&perms.acc_editar_certificado)b.push('<button class="btn sec" onclick="flujoCert(\''+esc(id)+'\',\'rehacer\')">🔁 Rehacer certificado</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="editarRad(\''+esc(id)+'\')">✏️ Editar datos</button>');
+  if(r.telefono||r.telefono2)b.push('<button class="btn sec" onclick="avisarRadWA(\''+esc(id)+'\')">💬 WhatsApp</button>');
   if(tieneVisita(r))b.push('<button class="btn sec" onclick="verVisita(\''+esc(id)+'\')">📷 Detalle de visita</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="subirPdfRad(\''+esc(id)+'\',\'entrada\')">📥 '+(r.pdf_entrada?'Reemplazar':'Subir')+' PDF entrada</button>');
   if(perms.acc_editar)b.push('<button class="btn" style="background:#059669" onclick="subirPdfRad(\''+esc(id)+'\',\'respuesta\')">✅ Responder / completar con PDF</button>');
   if(perms.acc_borrar)b.push('<button class="btn" style="background:#dc2626" onclick="borrarRad(\''+esc(id)+'\')">🗑️ Eliminar</button>');
-  modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+kv("Registrado por",r.registrado_por)
+  modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+stepperRad(r)+siguienteRad(r,id)+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+kv("Registrado por",r.registrado_por)
    +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
    +'<div class="acts">'+(r.pdf_entrada?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_entrada)+'">📎 PDF entrada</a>':'')+(r.pdf_respuesta?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_respuesta)+'">📎 PDF respuesta</a>':'')+b.join("")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
    +(aud?'<div style="margin-top:14px"><b style="font-size:12px;color:var(--muted)">HISTORIAL</b>'+aud+'</div>':""));
@@ -504,7 +506,7 @@ async function vVencimientos(m){
       $("vdr").innerHTML=data.length?tablaRad(data):'<div class="card est">Sin radicados en este rango. ✅</div>';
     }catch(e){$("vds").textContent="Error: "+e.message}
   };
-  $("vdb").onclick=go;$("vdd").onchange=go;go();
+  if(window._vencRango){$("vdd").value=window._vencRango;window._vencRango=null}$("vdb").onclick=go;$("vdd").onchange=go;go();
 }
 /* --- Búsqueda global --- */
 async function vBuscar(m){
@@ -968,7 +970,7 @@ async function vEmitir(m){
   +'<label class="lb">Radicado (opcional — trae los datos del solicitante)</label><div class="row"><input id="er" placeholder="Ej: V-2026-00012"><button class="btn sec" id="erb">Buscar</button></div><div class="est" id="erm"></div>'
   +'<label class="lb">Nombre del titular *</label><input id="en" style="text-transform:uppercase">'
   +'<div class="row"><div><label class="lb">Tipo de documento</label><select id="et"><option>Cédula de Ciudadanía</option><option>NIT</option><option>Cédula Extranjería</option></select></div><div><label class="lb">Número *</label><input id="ed" inputmode="numeric"></div></div>'
-  +'<label class="lb">Predio</label><div class="row"><select id="em"><option value="cat">Cédula catastral</option><option value="mat">Matrícula inmobiliaria</option></select><input id="ep" inputmode="numeric" placeholder="25 dígitos de la ficha catastral" class="hidden"></div><div id="ecw" style="margin-top:8px"></div><div class="est" id="epm"></div>'
+  +'<label class="lb">Predio</label><div class="row"><select id="em"><option value="cat">Cédula catastral</option><option value="mat">Matrícula inmobiliaria</option></select><input id="ep" inputmode="numeric" placeholder="25 dígitos de la ficha catastral" class="hidden"></div><div id="ecw" style="margin-top:8px"></div><div class="est" id="epm"></div><div class="est" id="epd" style="color:#b45309;font-weight:600"></div>'
   +'<label class="lb">Barrio *</label><select id="eb"><option value="">— Seleccione —</option>'+bar.map(b=>'<option>'+esc(b)+'</option>').join("")+'</select>'
   +'<div id="esw" class="hidden"><label class="lb">Sector</label><input id="es" placeholder="Ej: 3"></div>'
   +'<label class="lb">Dirección *</label><input id="edr" style="text-transform:uppercase">'
@@ -996,7 +998,7 @@ async function vEmitir(m){
     if($("em").value!=="cat")return;
     const d=$("ep").value.replace(/\D/g,"");$("epm").textContent=d.length+" / 25 dígitos";
     if(d.length!==25||d===ult)return;ult=d;
-    const cod=codigoCatastral(d);$("epm").textContent="Código: "+cod+" — buscando predio…";
+    const cod=codigoCatastral(d);$("epm").textContent="Código: "+cod+" — buscando predio…";avisoDuplicado(cod,"").then(t=>{$("epd").textContent=t?t.replace(/\n/g," "):""}).catch(()=>{});
     const b=barrioDeCodigo(cod,bar);if(b){$("eb").value=b;barSel()}
     try{const {data}=await get("predios?select=direccion,estrato&predio=eq."+encodeURIComponent(cod)+"&limit=1");
       if(data.length){const p=data[0];if(p.direccion)$("edr").value=String(p.direccion).toUpperCase();
@@ -1032,7 +1034,8 @@ async function vEmitir(m){
     if((b.includes("MALVINAS")||brr.toUpperCase().includes("[S]"))&&$("es").value.trim()){let sc=$("es").value.trim();if(!/^sector/i.test(sc))sc="sector "+sc;b+=" "+sc}
     const est=$("ee3").value;
     const tipo=est.includes("Comercial")?"comercial":($("eru").checked?"rural":"residencial");
-    if(!confirm("¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
+    let adv="";try{adv=await avisoDuplicado(idp,num)}catch(_){}
+    if(!confirm((adv?adv+"\n\n":"")+"¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
     $("eg").disabled=true;$("eg").textContent="Generando… (puede tardar hasta 1 minuto si el servidor estaba dormido)";
     try{
       const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/emitir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,datos:{tipo_plantilla:tipo,radicado:$("er").value.trim(),nombre:nom,tipo_doc:$("et").value,numero:num,barrio:b,direccion:dir,estrato:est,label_predio:lab,id_predio:idp,email:$("eem").value.trim(),telefono:$("etl").value.trim()}})});
@@ -1348,6 +1351,76 @@ async function vDashboard(m){
   };
 }
 
+/* ===== Inicio "Mi día", ruta guiada, WhatsApp y duplicados ===== */
+async function vInicio(m){
+  const h=new Date().getHours(),sal=h<12?"Buenos días":h<18?"Buenas tardes":"Buenas noches";
+  $("main").innerHTML='<h2>🏠 '+sal+', '+esc(String(USER.name||USER.username).split(" ")[0])+'</h2><div class="est">Esto es lo que requiere su atención.</div><div class="kpis" id="ik"><div class="est">Calculando…</div></div><div id="iu"></div>';
+  const hoy=hoyL(),d3=new Date();d3.setDate(d3.getDate()+3);const l3=fechaL(d3),AB="estado=in.("+ABIERTOS_L+")";
+  const T=[];
+  if(perms.mod_secretaria){
+    T.push({l:"Vencidos",c:"#dc2626",f:()=>cntR(AB+"&fecha_vencimiento=lt."+hoy),go:()=>{window._vencRango="0";ir("vencimientos")}});
+    T.push({l:"Vencen en 3 días",c:"#d97706",f:()=>cntR(AB+"&fecha_vencimiento=gte."+hoy+"&fecha_vencimiento=lte."+l3),go:()=>{window._vencRango="3";ir("vencimientos")}});
+    T.push({l:"Listos para certificado",c:"#7c3aed",f:()=>cntR("estado=eq.VISITA_REALIZADA"),go:()=>{window._ventFiltro="VISITA_REALIZADA";ir("ventanilla")}});
+    T.push({l:"Pendientes de firma",c:"#0f766e",f:()=>cntR("estado=eq.PENDIENTE_FIRMA"),go:()=>{window._ventFiltro="PENDIENTE_FIRMA";ir("ventanilla")}});
+  }
+  if(perms.mod_entrega)T.push({l:"Certificados por entregar",c:"#2563eb",f:()=>cnt("entregado=eq.false"),go:()=>ir("entrega")});
+  if(perms.acc_portal)T.push({l:"Solicitudes del portal",c:"#be185d",f:async()=>(await rpcAut("caudi_portal_listar",{p_estado:null})).filter(x=>x.estado==="PENDIENTE"||x.estado==="CORREGIDA").length,go:()=>ir("portal")});
+  if(perms.mod_estratificacion)T.push({l:"Emitidos este mes",c:"#059669",f:()=>cnt("fecha_generacion=gte."+hoy.slice(0,8)+"01"),go:()=>ir("historial")});
+  if(!T.length){$("ik").innerHTML='<div class="est">Use el menú de la izquierda para empezar.</div>'}
+  else{
+    $("ik").innerHTML=T.map((t,i)=>'<div class="kpi" data-i="'+i+'" style="cursor:pointer" title="Clic para abrir"><div class="n" id="in'+i+'" style="color:'+t.c+'">…</div><div class="l">'+t.l+'</div></div>').join("");
+    T.forEach((t,i)=>{document.querySelector('#ik [data-i="'+i+'"]').onclick=t.go;Promise.resolve().then(t.f).then(n=>{const e=$("in"+i);if(e)e.textContent=Number(n).toLocaleString("es-CO")}).catch(()=>{const e=$("in"+i);if(e)e.textContent="—"})});
+  }
+  if(perms.mod_secretaria){
+    try{const {data}=await get("radicados?select="+RCOLS+"&"+AB+"&order=fecha_vencimiento.asc.nullslast&limit=8");_rad={};_flat(data);
+      if($("iu"))$("iu").innerHTML=data.length?'<h3 style="margin:16px 0 6px">⏰ Los más urgentes <span class="est">(doble clic para generar el certificado)</span></h3>'+tablaRad(data):""}catch(e){}
+  }
+}
+function stepperRad(r){
+  if(r.estado==="CANCELADO_USUARIO")return '<div class="est" style="color:#b91c1c;font-weight:700;margin:6px 0">⛔ Solicitud cancelada</div>';
+  const P=["Radicado","Visita","Elaboración","Firma","Resuelto"];
+  const c={PENDIENTE:1,INCOMPLETO:1,EN_VISITA:1,VISITA_REALIZADA:2,EN_ELABORACION:2,PENDIENTE_FIRMA:3,RESUELTO:5}[r.estado];const k=c==null?1:c;
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px">'+P.map((n,i)=>i<k?'<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700">✓ '+n+'</span>':i===k?'<span style="background:#dbeafe;color:#1d4ed8;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800">● '+n+'</span>':'<span style="background:#f1f5f9;color:#94a3b8;padding:4px 10px;border-radius:999px;font-size:12px">'+n+'</span>').join("")+'</div>';
+}
+function siguienteRad(r,id){
+  const e=r.estado;let t="",b="";
+  const B=(txt,fn,col)=>'<button class="btn" style="background:'+(col||"#2563eb")+'" onclick="'+fn+'(\''+esc(id)+'\')">'+txt+'</button>';
+  if(e==="PENDIENTE"||e==="INCOMPLETO"){t=e==="INCOMPLETO"?"La solicitud está incompleta. Revise los datos o asigne la visita.":"Asigne un visitador para que inspeccione el predio.";if(perms.acc_asignar)b=B("👷 Asignar visita","asignarVis")}
+  else if(e==="EN_VISITA")t="Esperando la visita de "+(r.visita_asignada_a||"el visitador")+". Cuando la registre, podrá generar el certificado.";
+  else if(e==="VISITA_REALIZADA"||e==="EN_ELABORACION"){t="La visita ya se hizo. Genere el certificado: los datos del radicado pasan solos al generador.";if(perms.acc_generar_pdf)b=B("🖨️ Generar certificado","abrirEnEmisor","#0f766e")}
+  else if(e==="PENDIENTE_FIRMA"){t="El certificado está generado y espera la firma.";if(perms.acc_marcar_firmado)b='<button class="btn" style="background:#059669" onclick="flujoCert(\''+esc(id)+'\',\'firmado\')">✍️ Marcar como firmado</button>'}
+  else if(e==="RESUELTO")t="Trámite resuelto. Avise al ciudadano (💬 WhatsApp) y registre la entrega en el módulo Entregas.";
+  else return "";
+  return '<div style="border:2px solid #2563eb;background:#eff6ff;color:#0f172a;border-radius:12px;padding:10px 12px;margin:6px 0 10px"><b>👉 Siguiente paso</b><div style="font-size:13px;margin-top:2px">'+esc(t)+'</div>'+(b?'<div class="acts" style="margin-top:8px">'+b+'</div>':'')+'</div>';
+}
+function waNum(t){let d=String(t||"").replace(/\D/g,"");if(d.length===10&&d[0]==="3")d="57"+d;return d}
+function abrirWA(tels,texto,titulo){
+  const l=[...new Set(tels.filter(Boolean))];
+  if(!l.length){alert("No hay teléfono registrado.");return}
+  modal('<h3>💬 '+esc(titulo)+'</h3><label>Teléfono</label><select id="wat">'+l.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select><label>Mensaje (puede editarlo)</label><textarea id="wam" rows="7">'+esc(texto)+'</textarea><div class="est">Se abre WhatsApp con el mensaje listo; usted solo presiona Enviar. Requiere un celular (3XX…).</div><div class="acts"><button class="btn" style="background:#16a34a" id="wab">💬 Abrir WhatsApp</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("wab").onclick=()=>{const n=waNum($("wat").value);if(n.length<11){alert("Ese teléfono no parece un celular válido.");return}window.open("https://wa.me/"+n+"?text="+encodeURIComponent($("wam").value),"_blank","noopener")};
+}
+const WA_ENC="Alcaldía de Caucasia — Dirección de Vivienda y Servicios Públicos.\n\n";
+function avisarRadWA(id){
+  const r=_rad[id];if(!r)return;const n=String(r.remitente||"").trim();const e=r.estado;let c;
+  if(e==="RESUELTO")c="su certificado de estratificación (radicado "+r.numero_radicado+") ya está listo. Puede reclamarlo en nuestra oficina presentando su documento de identidad.";
+  else if(e==="EN_VISITA")c="se programó la visita técnica de su solicitud (radicado "+r.numero_radicado+"). Por favor esté atento a la llegada del funcionario.";
+  else if(e==="INCOMPLETO")c="su solicitud (radicado "+r.numero_radicado+") está incompleta. Por favor acérquese a la oficina con los documentos faltantes.";
+  else if(e==="PENDIENTE_FIRMA"||e==="EN_ELABORACION"||e==="VISITA_REALIZADA")c="su certificado (radicado "+r.numero_radicado+") ya está en elaboración y firma. Le avisaremos cuando esté listo.";
+  else c="su solicitud (radicado "+r.numero_radicado+") fue recibida y está en trámite.";
+  abrirWA([r.telefono,r.telefono2],WA_ENC+"Señor(a) "+n+", "+c,"WhatsApp — "+r.numero_radicado);
+}
+function avisarCertWA(id){
+  const d=_entRows[id];if(!d)return;
+  if(!d.telefono_ciudadano){alert("Este certificado no tiene teléfono registrado.");return}
+  abrirWA([d.telefono_ciudadano],WA_ENC+"Señor(a) "+(d.nombre||"")+", su certificado de estratificación N° "+cons(d)+" ya está listo. Puede reclamarlo en nuestra oficina presentando su documento de identidad.","WhatsApp — "+cons(d));
+}
+async function avisoDuplicado(idp,num){
+  const out=[],cols="consecutivo,is_comercial,nombre,fecha_generacion",fmt=d=>"• "+cons(d)+" · "+(d.nombre||"")+" · "+fmtF(d.fecha_generacion);
+  if(idp){const {data}=await get("history?select="+cols+"&id_predio=eq."+encodeURIComponent(idp)+"&order=fecha_generacion.desc&limit=3");if(data.length)out.push("⚠️ Este predio YA tiene certificado:\n"+data.map(fmt).join("\n"))}
+  if(num){const {data}=await get("history?select="+cols+"&numero_doc=eq."+encodeURIComponent(num)+"&order=fecha_generacion.desc&limit=3");if(data.length)out.push("ℹ️ Este documento ya figura en:\n"+data.map(fmt).join("\n"))}
+  return out.join("\n\n");
+}
 /* ===== Aviso por correo al ciudadano (listo; se activa al configurar Resend en el servidor) ===== */
 function toast(msg,ok){const t=document.createElement("div");t.textContent=msg;t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:"+(ok?"#059669":"#b45309")+";color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:200;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.3)";document.body.appendChild(t);setTimeout(()=>t.remove(),7000)}
 async function avisarCiudadano(rp,tipo,motivo,x){
