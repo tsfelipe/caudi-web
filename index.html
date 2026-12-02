@@ -355,7 +355,7 @@ function vEntrega(m){
   $("main").innerHTML='<h2>📦 Entregas</h2><div class="card"><div class="row"><input id="eq" placeholder="Buscar por cédula, nombre, radicado…"><select id="ee"><option value="false">Pendientes de entrega</option><option value="true">Ya entregados</option></select><button class="btn" id="eb">Buscar</button></div>'+(puede?'':'<div class="est">Solo lectura: no tiene permiso para marcar entregas.</div>')+'</div><div class="est" id="es"></div><div id="er"></div>';
   const go=async()=>{
     const t=$("eq").value.trim(),ent=$("ee").value;
-    let q="history?select="+COLS+",extra&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=100"+(t.length>=2?"&"+orFiltro(t):"");
+    let q="history?select="+COLS+",extra&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=1000"+(t.length>=2?"&"+orFiltro(t):"");
     $("es").textContent="Cargando…";
     try{const {data}=await get(q);_entRows={};data.forEach(d=>_entRows[d.id]=d);
       $("es").textContent=data.length+(ent==="false"?" pendiente(s) de entrega":" entregado(s) (máx. 100 recientes)");
@@ -406,7 +406,7 @@ function vVentanilla(m){
   $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button>'+(perms.acc_editar?'<button class="btn sec" id="vimp">📥 Importar desde Excel</button><input type="file" id="vif" accept=".xlsx,.xls" class="hidden">':'')+'</div></div><div class="est" id="vs"></div><div id="vr"></div>';
   const go=async()=>{
     const t=$("vq").value.trim(),e=$("ve").value;
-    let q="radicados?select="+RCOLS+"&order=updated_at.desc.nullslast&limit=100";
+    let q="radicados?select="+RCOLS+"&order=updated_at.desc.nullslast&limit=1000";
     if(e)q+="&estado=eq."+e;
     if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion"].map(c=>c+".ilike."+l).join(",")+")"}
     $("vs").textContent="Cargando…";
@@ -626,6 +626,49 @@ function nuevoRad(){
 }
 
 /* ---------- PREDIOS DANE ---------- */
+/* ===== Filtros tipo Excel en tablas ===== */
+(function(){
+  const st=document.createElement("style");st.textContent=".xfb{background:none;border:0;cursor:pointer;color:#94a3b8;font-size:11px;padding:1px 3px;margin-left:3px;border-radius:3px}.xfb:hover{color:#2563eb}.xfb.on{background:#2563eb;color:#fff}.xfc{font-size:12px;color:#475569;padding:4px 2px 8px}.xfc a{color:#2563eb;cursor:pointer;margin-left:8px;font-weight:600}.xfp{position:fixed;z-index:100000;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px;width:270px;font-size:13px;font-weight:400}.xfp input[type=text]{width:100%;margin:6px 0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box}.xfp .xl{max-height:220px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:4px 6px}.xfp label{display:flex;gap:6px;align-items:center;padding:2px 0;cursor:pointer;margin:0;font-weight:400;text-transform:none}.xfp label input{width:auto;margin:0}.xfp .xa{display:flex;gap:6px;margin-top:8px}.xfp button{padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;font-size:12px}.xfp button.p{background:#2563eb;color:#fff;border-color:#2563eb}";document.head.appendChild(st);
+  let pop=null;const cerrar=()=>{if(pop){pop.remove();pop=null}};
+  document.addEventListener("click",e=>{if(pop&&!pop.contains(e.target)&&!(e.target.classList&&e.target.classList.contains("xfb")))cerrar()});
+  const tx=(r,c)=>r.cells[c]?r.cells[c].textContent.trim():"";
+  function aplicar(t){
+    const f=t._xf,rows=[...t.tBodies[0].rows];let vis=0;
+    rows.forEach(r=>{let ok=true;for(const c in f){if(!f[c].has(tx(r,c))){ok=false;break}}r.style.display=ok?"":"none";if(ok)vis++});
+    t.querySelectorAll(".xfb").forEach(b=>b.classList.toggle("on",!!f[b.dataset.c]));
+    const n=Object.keys(f).length;
+    t._xc.innerHTML=n?("Mostrando <b>"+vis+"</b> de "+rows.length+" filas <a>Quitar filtros</a>"):(rows.length+" filas · use ▾ en los encabezados para filtrar");
+    const a=t._xc.querySelector("a");if(a)a.onclick=()=>{t._xf={};aplicar(t)};
+  }
+  function abrir(t,c,btn){
+    cerrar();const f=t._xf,rows=[...t.tBodies[0].rows];
+    const otros=rows.filter(r=>{for(const k in f){if(k!==String(c)&&!f[k].has(tx(r,k)))return false}return true});
+    const vals=[...new Set(otros.map(r=>tx(r,c)))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+    const sel=f[c]?new Set(f[c]):new Set(vals);
+    pop=document.createElement("div");pop.className="xfp";
+    pop.innerHTML='<div style="display:flex;gap:6px"><button data-o="1">A→Z</button><button data-o="-1">Z→A</button></div><input type="text" placeholder="Buscar…"><div class="xl"></div><div class="xa"><button class="p" data-ok>Aceptar</button><button data-cl>Limpiar</button><button data-x>Cancelar</button></div>';
+    document.body.appendChild(pop);
+    const rc=btn.getBoundingClientRect();pop.style.top=Math.min(rc.bottom+4,innerHeight-380)+"px";pop.style.left=Math.max(4,Math.min(rc.left,innerWidth-285))+"px";
+    const lst=pop.querySelector(".xl"),q=pop.querySelector("input");
+    const dibujar=()=>{const b=q.value.trim().toLowerCase();const vis=vals.filter(v=>!b||v.toLowerCase().includes(b)).slice(0,400);
+      lst.innerHTML='<label><input type="checkbox" data-all '+(vis.every(v=>sel.has(v))&&vis.length?"checked":"")+'> <b>(Seleccionar todo)</b></label>'+vis.map((v,i)=>'<label><input type="checkbox" data-i="'+i+'" '+(sel.has(v)?"checked":"")+'> <span></span></label>').join("");
+      lst.querySelectorAll("[data-i]").forEach(cb=>{cb.nextElementSibling.textContent=vis[+cb.dataset.i]||"(Vacías)";cb.onchange=()=>{cb.checked?sel.add(vis[+cb.dataset.i]):sel.delete(vis[+cb.dataset.i])}});
+      lst.querySelector("[data-all]").onchange=e=>{vis.forEach(v=>e.target.checked?sel.add(v):sel.delete(v));dibujar()}};
+    q.oninput=dibujar;dibujar();q.focus();
+    pop.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{const d=+b.dataset.o,tb=t.tBodies[0];[...tb.rows].sort((x,y)=>d*tx(x,c).localeCompare(tx(y,c),"es",{numeric:true})).forEach(r=>tb.appendChild(r));cerrar()});
+    pop.querySelector("[data-ok]").onclick=()=>{if(sel.size>=vals.length)delete f[c];else f[c]=new Set(sel);aplicar(t);cerrar()};
+    pop.querySelector("[data-cl]").onclick=()=>{delete f[c];aplicar(t);cerrar()};
+    pop.querySelector("[data-x]").onclick=cerrar;
+  }
+  function mejorar(t){
+    if(t.dataset.xf||!t.tHead||!t.tBodies[0]||t.closest(".xfp")||t.tBodies[0].rows.length<2)return;
+    t.dataset.xf="1";t._xf={};
+    [...t.tHead.rows[t.tHead.rows.length-1].cells].forEach((th,i)=>{if(!th.textContent.trim())return;const b=document.createElement("button");b.className="xfb";b.dataset.c=i;b.type="button";b.textContent="▾";b.title="Filtrar / ordenar";b.onclick=e=>{e.stopPropagation();abrir(t,i,b)};th.appendChild(b)});
+    const c=document.createElement("div");c.className="xfc";t._xc=c;const w=t.parentElement;w.insertBefore(c,t);aplicar(t);
+  }
+  let pend=false;const ini=()=>new MutationObserver(()=>{if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;document.querySelectorAll("table").forEach(mejorar)})}).observe(document.body,{childList:true,subtree:true});
+  document.body?ini():addEventListener("DOMContentLoaded",ini);
+})();
 let _barrios=null;
 function barrioDeTexto(txt,lista){
   const norm=t=>String(t||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
