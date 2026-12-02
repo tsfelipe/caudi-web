@@ -231,7 +231,7 @@ function entrar(u){
   ir(vis[0].id);
 }
 function ir(id){
-  const m=MODS.find(x=>x.id===id);
+  const m=MODS.find(x=>x.id===id);window._modAct=id;
   document.querySelectorAll("nav button.m").forEach(b=>b.classList.toggle("act",b.id==="m_"+id));
   $("main").innerHTML="";m.fn(m);
 }
@@ -481,7 +481,7 @@ async function importarRad(file){
       $("vs").textContent="Importando… "+(i+1)+" / "+buenas.length;
     }
     alert("✅ Importados: "+ok+" radicados"+(err.length?"\n\n⚠️ "+err.length+" errores:\n"+err.slice(0,5).join("\n"):""));
-    window._vGo&&window._vGo();
+    ir(window._modAct||"inicio");
   }catch(e){alert("Error al importar: "+e.message)}
 }
 /* ===== Vencimientos / Búsqueda global / Auditoría / Informes PDF / Festivos ===== */
@@ -595,7 +595,7 @@ async function flujoCert(id,paso){
     firmado:["RESUELTO","CERTIFICADO_FIRMADO","Certificado firmado",{fecha_firma:ahora()},"¿Marcar el certificado como FIRMADO? El radicado quedará RESUELTO."],
     rehacer:["VISITA_REALIZADA","CERTIFICADO_REHECHO","Se devuelve para rehacer el certificado",{pdf_respuesta:"",fecha_elaboracion:"",fecha_firma:""},"¿Devolver el radicado a VISITA REALIZADA para rehacer el certificado? Se borra el PDF de respuesta."]}[paso];
   if(!confirm(T[4]))return;
-  try{await auditar(r,T[1],T[2],{estado:T[0],...T[3]});closeModal();toast("Estado actualizado: "+T[0],true);window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}
+  try{await auditar(r,T[1],T[2],{estado:T[0],...T[3]});closeModal();toast("Estado actualizado: "+T[0],true);ir(window._modAct||"inicio")}catch(e){alert("No se pudo guardar: "+e.message)}
 }
 async function auditar(r,accion,detalle,cols){
   const aud=[...(r.auditoria||[]),{ts:new Date().toISOString(),accion,usuario:USER.username,detalle}];
@@ -607,17 +607,17 @@ async function asignarVis(id){
     modal('<h3>👷 Asignar visita — '+esc(r.numero_radicado)+'</h3><label>Visitador</label><select id="av">'+us.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name||u.username)+' ('+esc(u.username)+')</option>').join("")+'</select><div class="acts"><button class="btn" id="avb">Asignar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
     $("avb").onclick=async()=>{const v=$("av").value;try{
       await auditar(r,"VISITA_ASIGNADA","Asignada a "+v,{estado:"EN_VISITA",visita_asignada_a:v,fecha_asignacion_visita:ahora()});
-      closeModal();window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}};
+      closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo guardar: "+e.message)}};
   }catch(e){alert(e.message)}
 }
 function cambiarEstado(id){
   const r=_rad[id];
   modal('<h3>🔄 Cambiar estado — '+esc(r.numero_radicado)+'</h3><label>Nuevo estado</label><select id="ce2">'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'"'+(k===r.estado?" selected":"")+'>'+ESTADOS[k][0]+'</option>').join("")+'</select><label>Motivo (opcional)</label><input id="cm"><div class="acts"><button class="btn" id="ceb">Guardar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
-  $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}};
+  $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo guardar: "+e.message)}};
 }
 async function borrarRad(id){
   const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nPasará a la Papelera y podrá restaurarse."))return;
-  try{await escribir("radicados","delete",id);closeModal();window._vGo()}catch(e){alert("No se pudo eliminar: "+e.message)}
+  try{await escribir("radicados","delete",id);closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo eliminar: "+e.message)}
 }
 function nuevoRad(){
   const hoy=hoyL(),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
@@ -635,7 +635,7 @@ function nuevoRad(){
       let pdfE="";const nf0=$("npdf").files[0];
       if(nf0){$("nb").textContent="Subiendo PDF…";pdfE=await subirCloudinary(nf0,"caudi/radicados/entradas/"+sanId(rad),"entrada")}
       await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),barrio:$("nba").value.trim(),estado:"PENDIENTE",pdf_entrada:pdfE,pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
-      closeModal();window._vGo();
+      closeModal();ir(window._modAct||"inicio");
     }catch(e){$("nerr").textContent="No se pudo guardar: "+e.message;$("nb").disabled=false;$("nb").textContent="Guardar radicado"}
   };
 }
@@ -1128,7 +1128,7 @@ function subirPdfRad(id,tipo){
       const url=await subirCloudinary(f,"caudi/radicados/"+(ent?"entradas":"respuestas")+"/"+id,ent?"entrada":"respuesta");
       if(ent)await auditar(r,"PDF_ENTRADA","Documento de entrada cargado (web)",{pdf_entrada:url});
       else{const nota=($("spn").value||"").trim();await auditar(r,"RESPUESTA_CARGADA","Respuesta cargada y radicado resuelto (web)"+(nota?" · "+nota:""),{pdf_respuesta:url,estado:"RESUELTO",respondido_por:USER.username})}
-      closeModal();window._vGo();
+      closeModal();ir(window._modAct||"inicio");
     }catch(e){$("sperr").textContent="No se pudo guardar: "+e.message;$("spb").disabled=false;$("spb").textContent="Subir y guardar"}
   };
 }
@@ -1144,7 +1144,7 @@ function editarRad(id){
     const cambios=Object.keys(nuevo).filter(k=>String(nuevo[k]||"")!==String(r[k]||""));
     if(!cambios.length){closeModal();return}
     $("eb2").disabled=true;$("eb2").textContent="Guardando…";
-    try{await auditar(r,"EDITADO","Campos: "+cambios.join(", ")+" (web)",nuevo);closeModal();window._vGo()}
+    try{await auditar(r,"EDITADO","Campos: "+cambios.join(", ")+" (web)",nuevo);closeModal();ir(window._modAct||"inicio")}
     catch(e){$("eerr").textContent="No se pudo guardar: "+e.message;$("eb2").disabled=false;$("eb2").textContent="Guardar cambios"}
   };
 }
