@@ -240,7 +240,7 @@ function vSoon(m){$("main").innerHTML='<h2>'+m.ico+' '+m.txt+'</h2><div class="c
 const COLS="id,consecutivo,is_comercial,nombre,tipo_id,numero_doc,direccion,barrio,estrato,id_predio,radicado,cert_code,fecha_generacion,generado_por_nombre,entregado,fecha_entrega,pdf_url";
 function orFiltro(t){
   const l="*"+t.replace(/[*,()]/g,"")+"*";
-  const o=["numero_doc","radicado","nombre","cert_code","direccion"].map(c=>c+".ilike."+l);
+  const o=["numero_doc","radicado","nombre","cert_code","direccion","barrio"].map(c=>c+".ilike."+l);
   const d=t.replace(/\D/g,"");if(d&&/^\d+$/.test(d)&&d.length<10)o.push("consecutivo.eq."+d);
   return "or=("+o.join(",")+")";
 }
@@ -361,6 +361,8 @@ async function vPapelera(m){
 /* ---------- ENTREGAS ---------- */
 let _entRows={};
 function ahora(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())}
+function fechaL(d){const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function hoyL(){return fechaL(new Date())}
 function vEntrega(m){
   const puede=!!perms.acc_entrega;
   $("main").innerHTML='<h2>📦 Entregas</h2><div class="card"><div class="row"><input id="eq" placeholder="Buscar por cédula, nombre, radicado…"><select id="ee"><option value="false">Pendientes de entrega</option><option value="true">Ya entregados</option></select><button class="btn" id="eb">Buscar</button></div>'+(puede?'':'<div class="est">Solo lectura: no tiene permiso para marcar entregas.</div>')+'</div><div class="est" id="es"></div><div id="er"></div>';
@@ -369,7 +371,7 @@ function vEntrega(m){
     let q="history?select="+COLS+",extra&entregado=eq."+ent+"&order=fecha_generacion.desc&limit=1000"+(t.length>=2?"&"+orFiltro(t):"");
     $("es").textContent="Cargando…";
     try{const {data}=await get(q);_entRows={};data.forEach(d=>_entRows[d.id]=d);
-      $("es").textContent=data.length+(ent==="false"?" pendiente(s) de entrega":" entregado(s) (máx. 100 recientes)");
+      $("es").textContent=data.length+(ent==="false"?" pendiente(s) de entrega":" entregado(s)");
       $("er").innerHTML=data.length?tabla(data,puede?(d=>isT(d.entregado)
         ?'<button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="revertir(\''+esc(d.id)+'\')">Revertir</button>'
         :'<button class="btn" style="padding:6px 12px;font-size:12px" onclick="entregar(\''+esc(d.id)+'\')">Marcar entregado</button>'):null):"";
@@ -419,10 +421,10 @@ function vVentanilla(m){
     const t=$("vq").value.trim(),e=$("ve").value;
     let q="radicados?select="+RCOLS+"&order=updated_at.desc.nullslast&limit=1000";
     if(e)q+="&estado=eq."+e;
-    if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion"].map(c=>c+".ilike."+l).join(",")+")"}
+    if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion","barrio"].map(c=>c+".ilike."+l).join(",")+")"}
     $("vs").textContent="Cargando…";
     try{const {data}=await get(q);_rad={};data.forEach(r=>{const x=r.extra||{};delete r.extra;Object.keys(x).forEach(k=>{if(r[k]==null)r[k]=x[k]});_rad[r.id]=r});
-      $("vs").textContent=data.length+" radicado(s)"+(data.length===100?" (mostrando los 100 más recientes; afine la búsqueda)":"");
+      $("vs").textContent=data.length+" radicado(s)"+(data.length>=1000?" (mostrando los 1000 más recientes; afine la búsqueda)":"");
       $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>Remitente</th><th>Cédula</th><th>Barrio</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
         +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
     }catch(err){$("vs").textContent="Error: "+err.message}
@@ -467,7 +469,7 @@ async function importarRad(file){
     if(falt.length){alert("El Excel no tiene estas columnas requeridas:\n"+falt.join(", ")+"\n\nColumnas encontradas: "+Object.keys(data[0]).join(", ")+"\n\nColumnas esperadas: Remitente, Cedula, Telefono, Direccion, Email, Barrio, Proceso_Destino, Asunto");return}
     const buenas=data.filter(r=>r.remitente&&r.cedula);
     if(!confirm("Se importarán "+buenas.length+" radicados"+(data.length-buenas.length?" ("+(data.length-buenas.length)+" filas sin remitente o cédula se omiten)":"")+".\n¿Continuar?"))return;
-    const hoy=new Date().toISOString().slice(0,10),venc=sumarHab(hoy,15),yy=String(new Date().getFullYear()%100);
+    const hoy=hoyL(),venc=sumarHab(hoy,15),yy=String(new Date().getFullYear()%100);
     let ok=0;const err=[];const base=Date.now();
     $("vs").textContent="Importando…";
     for(let i=0;i<buenas.length;i++){
@@ -495,9 +497,9 @@ async function vVencimientos(m){
   const go=async()=>{
     const n=parseInt($("vdd").value);$("vds").textContent="Cargando…";
     let q="radicados?select="+RCOLS+"&estado=in.("+ABIERTOS_L+")&order=fecha_vencimiento.asc.nullslast&limit=500";
-    if(n<9999){const d=new Date();d.setDate(d.getDate()+n);const lim=d.toISOString().slice(0,10);q+="&fecha_vencimiento="+(n===0?"lt."+new Date().toISOString().slice(0,10):"lte."+lim)}
+    if(n<9999){const d=new Date();d.setDate(d.getDate()+n);const lim=fechaL(d);q+="&fecha_vencimiento="+(n===0?"lt."+hoyL():"lte."+lim)}
     try{const {data}=await get(q);_rad={};_flat(data);
-      const hoy=new Date().toISOString().slice(0,10);const venc=data.filter(r=>r.fecha_vencimiento&&r.fecha_vencimiento<hoy).length;
+      const hoy=hoyL();const venc=data.filter(r=>r.fecha_vencimiento&&r.fecha_vencimiento<hoy).length;
       $("vds").innerHTML=data.length+' radicado(s) · <b style="color:#b91c1c">'+venc+' vencido(s)</b>';
       $("vdr").innerHTML=data.length?tablaRad(data):'<div class="card est">Sin radicados en este rango. ✅</div>';
     }catch(e){$("vds").textContent="Error: "+e.message}
@@ -511,9 +513,9 @@ async function vBuscar(m){
     const t=$("gq").value.trim();if(t.length<3){$("gs").textContent="Escriba al menos 3 caracteres.";return}
     const l="*"+t.replace(/[*,()]/g,"")+"*";$("gs").textContent="Buscando…";$("gr").innerHTML="";let h="",n=0;
     try{
-      if(perms.mod_secretaria){const {data}=await get("radicados?select="+RCOLS+"&or=("+["numero_radicado","remitente","cedula","asunto","direccion"].map(c=>c+".ilike."+l).join(",")+")&order=updated_at.desc.nullslast&limit=50");_rad={};_flat(data);n+=data.length;
+      if(perms.mod_secretaria){const {data}=await get("radicados?select="+RCOLS+"&or=("+["numero_radicado","remitente","cedula","asunto","direccion","barrio"].map(c=>c+".ilike."+l).join(",")+")&order=updated_at.desc.nullslast&limit=50");_rad={};_flat(data);n+=data.length;
         h+='<h3 style="margin:14px 0 6px">🗂️ Radicados ('+data.length+')</h3>'+(data.length?tablaRad(data):'<div class="est">Sin resultados.</div>')}
-      if(perms.mod_estratificacion){const {data}=await get("history?select="+COLS+"&or=("+["nombre","numero_doc","radicado","id_predio","direccion","cert_code"].map(c=>c+".ilike."+l).join(",")+")&order=fecha_generacion.desc.nullslast&limit=50");n+=data.length;
+      if(perms.mod_estratificacion){const {data}=await get("history?select="+COLS+"&or=("+["nombre","numero_doc","radicado","id_predio","direccion","cert_code","barrio"].map(c=>c+".ilike."+l).join(",")+")&order=fecha_generacion.desc.nullslast&limit=50");n+=data.length;
         h+='<h3 style="margin:14px 0 6px">📚 Certificados emitidos ('+data.length+')</h3>'+(data.length?tabla(data,d=>d.pdf_url?'<button class="btn sec" style="padding:5px 10px;font-size:12px" onclick="verDoc(\''+esc(d.pdf_url)+'\',\'Certificado '+esc(cons(d))+'\')">📄 Ver PDF</button>':""):'<div class="est">Sin resultados.</div>')}
       $("gs").textContent=n+" resultado(s)";$("gr").innerHTML=h||'<div class="card est">Su usuario no tiene módulos de consulta habilitados.</div>';
     }catch(e){$("gs").textContent="Error: "+e.message}
@@ -612,11 +614,11 @@ function cambiarEstado(id){
   $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();window._vGo()}catch(e){alert("No se pudo guardar: "+e.message)}};
 }
 async function borrarRad(id){
-  const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nEsta acción no se puede deshacer."))return;
+  const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nPasará a la Papelera y podrá restaurarse."))return;
   try{await escribir("radicados","delete",id);closeModal();window._vGo()}catch(e){alert("No se pudo eliminar: "+e.message)}
 }
 function nuevoRad(){
-  const hoy=new Date().toISOString().slice(0,10),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
+  const hoy=hoyL(),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
   modal('<h3>➕ Nuevo radicado</h3>'+F("nr","N° Radicado *")+F("nf","Fecha radicación física",'type="date" value="'+hoy+'"')+F("nm","Remitente *",'style="text-transform:uppercase"')+F("nc","Cédula",'inputmode="numeric"')+F("nt","Teléfono",'inputmode="tel"')+F("nt2","Teléfono 2",'inputmode="tel"')+F("ne","Email",'inputmode="email"')+F("nd","Dirección",'style="text-transform:uppercase"')+F("nba","Barrio",'list="nbl" autocomplete="off"')+'<datalist id="nbl"></datalist><label>Proceso destino</label><select id="np">'+["Estratificación","Secretaría de Planeación","Servicios Públicos","Otro"].map(o=>'<option>'+o+'</option>').join("")+'</select>'+F("nre","Responsable")+'<label>Asunto</label><textarea id="na" rows="3"></textarea><label>PDF de entrada (opcional)</label><input type="file" id="npdf" accept="application/pdf,image/*"><div class="est" id="nerr" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="nb">Guardar radicado</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
   cargarBarrios().then(l=>{const dl=$("nbl");if(dl)dl.innerHTML=l.map(x=>'<option value="'+esc(x)+'">').join("")});
   $("nb").onclick=async()=>{
@@ -736,7 +738,7 @@ function editarPredio(cod){
 
 /* ---------- AJUSTES: USUARIOS Y PERMISOS ---------- */
 const PERM_DEF=[
- ["🗂️ Acceso a módulos",[["mod_estratificacion","Ver Estratificación / Historial"],["mod_secretaria","Ver Ventanilla única"],["mod_entrega","Ver Entregas"],["mod_dashboard","Ver Dashboard"],["mod_mapa","Ver Mapa"],["mod_ajustes","Ver Ajustes"]]],
+ ["🗂️ Acceso a módulos",[["mod_estratificacion","Ver Estratificación / Historial"],["mod_secretaria","Ver Ventanilla única"],["mod_entrega","Ver Entregas"],["mod_dashboard","Ver Dashboard"],["mod_consolidado","Ver Consolidado"],["mod_mapa","Ver Mapa"],["mod_ajustes","Ver Ajustes"]]],
  ["⚡ Acciones",[["acc_generar_pdf","Generar certificados"],["acc_editar_certificado","Editar certificados"],["acc_marcar_firmado","Confirmar firma"],["acc_editar","Editar radicados"],["acc_asignar","Asignar visitas"],["acc_ver_fotos","Ver fotos"],["acc_ver_notas","Ver notas de visita"],["acc_entrega","Marcar entregas"],["acc_consolidado","Exportar consolidado"],["acc_reportes","Generar reportes"],["acc_ver_historial","Ver historial de acciones"],["acc_alertas_visita","Alertas de visita"],["acc_borrar","Borrar registros"]]],
  ["📥 Portal y predios",[["acc_portal","Gestionar solicitudes del portal"],["acc_portal_eliminar","Eliminar solicitudes del portal"],["acc_predios","Gestionar predios (DANE)"]]],
  ["🔐 Sistema",[["es_admin_sistema","Administrador (acceso total)"]]]
@@ -881,7 +883,7 @@ function editarUsuario(un){
 /* ---------- CONSOLIDADO (exportar a Excel) ---------- */
 function vConsolidado(m){
   const y=new Date().getFullYear();
-  $("main").innerHTML='<h2>📑 Consolidado</h2><div class="card"><div class="row"><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Desde</label><input id="cd" type="date" value="'+y+'-01-01"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Hasta</label><input id="ch" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Tipo</label><select id="ct"><option value="">Todos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select></div><button class="btn" id="cx" style="align-self:flex-end">📥 Generar Excel</button></div>'+(perms.acc_consolidado?'':'<div class="est">No tiene permiso para exportar.</div>')+'</div><div class="est" id="cs"></div>';
+  $("main").innerHTML='<h2>📑 Consolidado</h2><div class="card"><div class="row"><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Desde</label><input id="cd" type="date" value="'+y+'-01-01"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Hasta</label><input id="ch" type="date" value="'+hoyL()+'"></div><div><label style="font-size:12px;font-weight:700;color:var(--muted)">Tipo</label><select id="ct"><option value="">Todos</option><option value="false">Estratificación</option><option value="true">Comercial</option></select></div><button class="btn" id="cx" style="align-self:flex-end">📥 Generar Excel</button></div>'+(perms.acc_consolidado?'':'<div class="est">No tiene permiso para exportar.</div>')+'</div><div class="est" id="cs"></div>';
   if(!perms.acc_consolidado)$("cx").disabled=true;
   $("cx").onclick=async()=>{
     $("cx").disabled=true;const rows=[];
@@ -1035,7 +1037,7 @@ async function vEmitir(m){
     try{
       const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/emitir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,datos:{tipo_plantilla:tipo,radicado:$("er").value.trim(),nombre:nom,tipo_doc:$("et").value,numero:num,barrio:b,direccion:dir,estrato:est,label_predio:lab,id_predio:idp,email:$("eem").value.trim(),telefono:$("etl").value.trim()}})});
       const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||("Error "+r.status));
-      $("eres").innerHTML='<div class="card" style="border:2px solid #10b981;margin-top:14px"><b>✅ Certificado N° '+esc(j.consecutivo)+' generado</b><div class="est">Código de verificación: '+esc(j.cert_code)+'</div><div class="acts"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(j.pdf_url)+'">📄 Abrir PDF</a><button class="btn sec" onclick="ir(\'emitir\')">Nuevo certificado</button></div></div>';
+      $("eres").innerHTML='<div class="card" style="border:2px solid #10b981;margin-top:14px"><b>✅ Certificado N° '+esc(j.consecutivo)+' generado</b><div class="est">Código de verificación: '+esc(j.cert_code)+'</div><div class="acts"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(j.pdf_url)+'">📄 Abrir PDF</a><button class="btn sec" onclick="ir(\'emitir\')">Nuevo certificado</button></div></div>';verDoc(j.pdf_url,"Certificado N° "+j.consecutivo);
     }catch(e){er.textContent="No se pudo generar: "+e.message}
     finally{$("eg").disabled=false;$("eg").textContent="🖨️ Generar certificado"}
   };
@@ -1057,7 +1059,7 @@ async function vDashboardBase(m){
       cnt("fecha_generacion=gte."+y+"-01-01"),cnt("fecha_generacion=gte."+y+"-"+mo+"-01")]);
     const K=(n,l)=>'<div class="kpi"><div class="n">'+n.toLocaleString("es-CO")+'</div><div class="l">'+l+'</div></div>';
     $("k").innerHTML=K(tot,"Certificados totales")+K(anio,"Emitidos en "+y)+K(mes,"Emitidos este mes")+K(est,"Estratificación")+K(com,"Comerciales")+K(entr,"Entregados")+K(tot-entr,"Pendientes de entrega");
-    const r=[];for(let e=1;e<=6;e++)r.push(cnt("is_comercial=eq.false&estrato=eq."+e));
+    const r=[];for(let e=1;e<=6;e++)r.push(cnt("is_comercial=eq.false&estrato=ilike."+e+"*"));
     const v=await Promise.all(r),mx=Math.max(...v,1);
     $("dm").innerHTML='<b>Certificados por estrato</b><div style="margin-top:10px">'+v.map((n,i)=>'<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px"><span style="width:70px">Estrato '+(i+1)+'</span><div style="flex:1;background:var(--borde);border-radius:6px;overflow:hidden"><div style="width:'+(n/mx*100)+'%;background:#2563eb;height:18px"></div></div><b style="width:50px;text-align:right">'+n+'</b></div>').join("")+'</div>';
   }catch(e){$("k").innerHTML='<div class="est">Error: '+esc(e.message)+'</div>'}
@@ -1295,7 +1297,7 @@ const MESES_ES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto
 async function vDashboard(m){
   await vDashboardBase(m);
   const main=$("main");if(!main)return;
-  const now=new Date(),hoy=now.toISOString().slice(0,10);
+  const now=new Date(),hoy=hoyL();
   const ABIERTOS="(PENDIENTE,INCOMPLETO,EN_VISITA,VISITA_REALIZADA,EN_ELABORACION,PENDIENTE_FIRMA)";
   const sec=document.createElement("div");sec.id="dx";
   sec.innerHTML='<div class="kpis" id="kr" style="margin-top:14px"><div class="est">Calculando radicados…</div></div><div class="card" id="dbars"></div>'
