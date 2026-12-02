@@ -1036,6 +1036,7 @@ async function vEmitir(m){
     if((b.includes("MALVINAS")||brr.toUpperCase().includes("[S]"))&&$("es").value.trim()){let sc=$("es").value.trim();if(!/^sector/i.test(sc))sc="sector "+sc;b+=" "+sc}
     const est=$("ee3").value;
     const tipo=est.includes("Comercial")?"comercial":($("eru").checked?"rural":"residencial");
+    if(!$("er").value.trim()){try{const dg=num.replace(/\D/g,"");if(dg.length>=5){const rv=await get("radicados?select=id,estado&cedula=eq."+dg+"&estado=in.("+ABIERTOS_L+")&limit=3");const ab=rv.data||rv;if(ab&&ab.length&&confirm("⚠️ Este ciudadano tiene el radicado "+ab[0].id+" abierto ("+ab[0].estado+").\n\nSi genera sin vincularlo, el certificado saldrá SIN número de radicado y el radicado quedará sin cerrar.\n\nAceptar = vincular el radicado "+ab[0].id+" y continuar\nCancelar = seguir sin radicado"))$("er").value=ab[0].id}}catch(_){}}
     let adv="";try{adv=await avisoDuplicado(idp,num)}catch(_){}
     if(!confirm((adv?adv+"\n\n":"")+"¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
     $("eg").disabled=true;$("eg").textContent="Generando… (puede tardar hasta 1 minuto si el servidor estaba dormido)";
