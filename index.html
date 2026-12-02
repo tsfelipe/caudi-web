@@ -29,6 +29,7 @@ input:focus,select:focus{border-color:var(--azul)}
 nav{width:230px;background:var(--hdr);color:#fff;padding:16px 10px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
 nav .brand{font-weight:800;font-size:15px;padding:6px 10px 14px;letter-spacing:.5px}
 nav .brand small{display:block;color:#93c5fd;font-weight:500;font-size:11px;margin-top:2px}
+nav .grp{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#64748b;padding:12px 12px 3px}
 nav button.m{background:none;border:none;color:#cbd5e1;text-align:left;padding:11px 12px;border-radius:9px;font-size:14px;cursor:pointer}
 nav button.m:hover{background:#1e293b;color:#fff}
 nav button.m.act{background:#1d4ed8;color:#fff;font-weight:700}
@@ -59,7 +60,7 @@ tr:hover td{background:#f8fafc}
  #app{flex-direction:column}
  nav{width:100%;flex-direction:row;overflow-x:auto;padding:8px;align-items:center}
  nav .brand{display:none}nav .user{margin:0 0 0 auto;border:none;padding:0 6px;white-space:nowrap}
- nav button.m{white-space:nowrap;padding:9px 12px}
+ nav button.m{white-space:nowrap;padding:9px 12px}nav .grp{display:none}
  main{padding:12px}
 }
 @media(prefers-color-scheme:dark){
@@ -221,12 +222,13 @@ function iniciarInactividad(){
   if(!window._actOn){window._actOn=1;["mousemove","keydown","click","touchstart","scroll"].forEach(ev=>addEventListener(ev,()=>{_ultAct=Date.now()},{passive:true}))}
   clearInterval(_idleT);_idleT=setInterval(()=>{if(USER&&Date.now()-_ultAct>MAXMIN*60*1000){clearInterval(_idleT);clearInterval(_pingT);salir();try{toast("Sesión cerrada por inactividad ("+MAXMIN+" min).",false)}catch(_){}}},30000);
 }
+const GRUPOS_MENU=[["",["inicio"]],["Trámites",["ventanilla","vencimientos","portal","emitir","entrega"]],["Consultas",["consulta","buscar","historial","predios","mapa"]],["Reportes",["dashboard","informes","consolidado"]],["Administración",["papelera","auditoria","ajustes"]]];
 function entrar(u){
   USER=u;perms=calcPerms(u);cargarFestivos();despertarEmisor();iniciarInactividad();
   $("login").classList.add("hidden");$("app").classList.remove("hidden");
   const vis=MODS.filter(m=>!m.perm||perms[m.perm]);
   $("nav").innerHTML='<div class="brand">🏛️ CAUDI<small>Caucasia Digital · Web</small></div>'
-   +vis.map(m=>'<button class="m" id="m_'+m.id+'" onclick="ir(\''+m.id+'\')">'+m.ico+' '+m.txt+'</button>').join("")
+   +GRUPOS_MENU.map(g=>{const it=g[1].map(i=>vis.find(m=>m.id===i)).filter(Boolean);return it.length?(g[0]?'<div class="grp">'+g[0]+'</div>':'')+it.map(m=>'<button class="m" id="m_'+m.id+'" onclick="ir(\''+m.id+'\')">'+m.ico+' '+m.txt+'</button>').join(""):""}).join("")
    +'<div class="user"><b>'+esc(u.name||u.username)+'</b>'+esc(u.area||"")+'<br><button onclick="miClave()">🔑 Mi clave</button> <button onclick="salir()">Cerrar sesión</button></div>';
   ir(vis[0].id);
 }
