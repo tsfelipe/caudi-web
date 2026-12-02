@@ -762,9 +762,33 @@ async function cfgGet(keys){
   if(!r.ok)throw new Error("HTTP "+r.status);const o={};(await r.json()).forEach(x=>o[x.key]=x.value);return o;
 }
 async function cfgSet(key,value){return escribir("config","upsert",key,{value})}
+/* --- Copia de seguridad --- */
+async function ajRespaldo(box){
+  box.innerHTML='<div class="card" style="max-width:560px"><b>💾 Copia de seguridad</b><div class="est">Descarga un archivo Excel con todos los radicados, certificados y predios, más barrios y festivos. Se recomienda hacerla cada semana y guardarla fuera del computador de la oficina.</div><div class="acts"><button class="btn" id="rsb">⬇️ Descargar copia de seguridad</button></div><div class="est" id="rss"></div></div>';
+  $("rsb").onclick=async()=>{
+    $("rsb").disabled=true;const st=t=>$("rss").textContent=t;
+    try{
+      const todo=async(tabla,cols,orden)=>{let out=[],off=0;for(;;){const {data}=await get(tabla+"?select="+cols+"&order="+orden+"&limit=1000&offset="+off);out=out.concat(data);if(data.length<1000)break;off+=1000;st("Leyendo "+tabla+"… "+out.length)}return out};
+      const plano=a=>a.map(r=>{const o={};Object.keys(r).forEach(k=>{let v=r[k];if(v&&typeof v==="object")v=JSON.stringify(v);if(typeof v==="string"&&v.length>32000)v=v.slice(0,32000);o[k]=v});return o});
+      st("Leyendo radicados…");const rad=await todo("radicados","*","id.asc");
+      st("Leyendo certificados…");const his=await todo("history","*","id.asc");
+      st("Leyendo predios…");let pre=[];try{pre=await todo("predios","*","predio.asc")}catch(_){}
+      const cfg=await cfgGet(["barrios","festivos"]);
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(plano(rad)),"Radicados");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(plano(his)),"Certificados");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(plano(pre)),"Predios");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(((cfg.barrios||{}).lista||[]).map(b=>({Barrio:b}))),"Barrios");
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(((cfg.festivos||{}).lista||[]).map(f=>({Festivo:f}))),"Festivos");
+      XLSX.writeFile(wb,"respaldo_caudi_"+new Date().toISOString().slice(0,10)+".xlsx");
+      st("✅ Copia descargada: "+rad.length+" radicados, "+his.length+" certificados, "+pre.length+" predios.");
+    }catch(e){st("Error: "+e.message)}
+    $("rsb").disabled=false;
+  };
+}
 async function vAjustes(m){
   if(!perms.es_admin_sistema){$("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="card soon"><p>Solo los administradores pueden gestionar los ajustes.</p></div>';return}
-  const tabs=[["usr","👥 Usuarios",ajUsuarios],["bar","🏘️ Barrios",ajBarrios],["pla","📄 Plantillas Word",ajPlantillas],["con","🔢 Consecutivos",ajConsec],["fes","📅 Festivos",ajFestivos],["cor","📧 Correo y QR",ajCorreo]];
+  const tabs=[["usr","👥 Usuarios",ajUsuarios],["bar","🏘️ Barrios",ajBarrios],["pla","📄 Plantillas Word",ajPlantillas],["con","🔢 Consecutivos",ajConsec],["fes","📅 Festivos",ajFestivos],["cor","📧 Correo y QR",ajCorreo],["res","💾 Copia de seguridad",ajRespaldo]];
   $("main").innerHTML='<h2>⚙️ Ajustes</h2><div class="acts" id="ajt" style="flex-wrap:wrap;margin-bottom:12px">'+tabs.map(t=>'<button class="btn sec" data-t="'+t[0]+'">'+t[1]+'</button>').join("")+'</div><div id="ajc"></div>';
   const go=id=>{document.querySelectorAll("#ajt .btn").forEach(b=>{b.classList.toggle("sec",b.dataset.t!==id)});const t=tabs.find(x=>x[0]===id);t[2]($("ajc"))};
   document.querySelectorAll("#ajt .btn").forEach(b=>b.onclick=()=>go(b.dataset.t));
