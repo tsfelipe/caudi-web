@@ -408,16 +408,22 @@ function vVentanilla(m){
     try{const {data}=await get(q);_rad={};data.forEach(r=>{const x=r.extra||{};delete r.extra;Object.keys(x).forEach(k=>{if(r[k]==null)r[k]=x[k]});_rad[r.id]=r});
       $("vs").textContent=data.length+" radicado(s)"+(data.length===100?" (mostrando los 100 más recientes; afine la búsqueda)":"");
       $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>Remitente</th><th>Cédula</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
-        +data.map(r=>'<tr><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
+        +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
     }catch(err){$("vs").textContent="Error: "+err.message}
   };
   window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;if($("vimp")){$("vimp").onclick=()=>{$("vif").value="";$("vif").click()};$("vif").onchange=()=>{const f=$("vif").files[0];if(f)importarRad(f)}};$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
+}
+function abrirEnEmisor(id){
+  const r=_rad[id];if(!r)return;
+  if(!perms.acc_generar_pdf){verRad(id);return}
+  closeModal();window._emitirDesde=r.numero_radicado;ir("emitir");
 }
 function verRad(id){
   const r=_rad[id];if(!r)return;
   const kv=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
   const aud=(r.auditoria||[]).slice(-6).reverse().map(a=>'<div style="font-size:12px;color:var(--muted);padding:2px 0">'+esc((a.ts||"").slice(0,16).replace("T"," "))+' · '+esc(a.usuario||"")+' · '+esc(a.accion||"")+(a.detalle?' — '+esc(a.detalle):'')+'</div>').join("");
   const b=[];
+  if(perms.acc_generar_pdf)b.push('<button class="btn" style="background:#0f766e" onclick="abrirEnEmisor(\''+esc(id)+'\')">🖨️ Generar certificado</button>');
   if(perms.acc_asignar)b.push('<button class="btn" onclick="asignarVis(\''+esc(id)+'\')">👷 Asignar visita</button>');
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="cambiarEstado(\''+esc(id)+'\')">🔄 Cambiar estado</button>');
   if(r.estado==="VISITA_REALIZADA"&&perms.acc_generar_pdf)b.push('<button class="btn" style="background:#7c3aed" onclick="flujoCert(\''+esc(id)+'\',\'elab\')">▶ Iniciar elaboración del certificado</button>');
@@ -782,6 +788,7 @@ async function vEmitir(m){
     }catch(e){$("erm").textContent="Error: "+e.message}
   };
   $("erb").onclick=buscarRad;$("er").addEventListener("keydown",e=>{if(e.key==="Enter")buscarRad()});
+  if(window._emitirDesde){const rn=window._emitirDesde;window._emitirDesde=null;$("er").value=rn;buscarRad().then(()=>{const c=document.querySelector("#ecw .cb");if(c)c.focus()})}
   // ficha catastral -> barrio + dirección + estrato
   let ult="";
   $("ep").addEventListener("input",async()=>{
