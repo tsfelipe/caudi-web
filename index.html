@@ -357,7 +357,7 @@ async function vPapelera(m){
       $("pr").querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Restaurar este elemento?"))return;try{await papelera("restaurar",b.dataset.r);toast("Restaurado",true);go()}catch(e){toast("Error: "+e.message)}});
     }catch(e){$("ps").textContent="Error: "+e.message}
   };
-  if($("pv"))$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{await papelera("vaciar");toast("Papelera vaciada",true);go()}catch(e){toast("Error: "+e.message)}};
+  if($("pv"))$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{const _l=await papelera("listar");const _u=[];_l.forEach(x=>{(JSON.stringify(x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]).forEach(u=>_u.push(u))});await papelera("vaciar");let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const rs=j.resultados||[];const ok=rs.filter(z=>z.ok).length,uso=rs.filter(z=>/en uso/.test(z.motivo||"")).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"+(uso?" ("+uso+" se conservan porque otro registro los usa)":"")}}catch(e){_m=" · (no se pudieron borrar los archivos en Cloudinary)"}toast("Papelera vaciada"+_m,true);go()}catch(e){toast("Error: "+e.message)}};
   go();
 }
 
