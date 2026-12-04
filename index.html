@@ -183,6 +183,10 @@ function miClave(){
   };
 }
 function salir(){ss("caudi_user",null);ss("caudi_cred",null);CRED=null;USER=null;$("app").classList.add("hidden");$("login").classList.remove("hidden");$("lu").focus()}
+function errVista(e,pantalla){const msg=String((e&&e.message)||e||"");if(/credenciales inv|Sesión expirada/i.test(msg)){toast("Su sesión expiró. Ingrese de nuevo.");salir();return}
+  toast("Error: "+msg.slice(0,140));
+  if(pantalla&&$("main")&&!$("main").innerHTML.trim())$("main").innerHTML='<div class="card"><b>⚠️ No se pudo cargar esta pantalla</b><div class="est">'+esc(msg.slice(0,200))+'</div><div class="acts"><button class="btn" onclick="ir(window._modAct||\'inicio\')">Reintentar</button></div></div>'}
+window.addEventListener("unhandledrejection",ev=>{ev.preventDefault();errVista(ev.reason)});
 
 function calcPerms(u){
   const ALL=["mod_estratificacion","mod_secretaria","mod_entrega","mod_consolidado","mod_dashboard","mod_mapa","mod_ajustes","acc_editar","acc_borrar","acc_generar_pdf","acc_editar_certificado","acc_marcar_firmado","acc_asignar","acc_ver_fotos","acc_ver_notas","acc_entrega","acc_consolidado","acc_reportes","acc_portal","acc_portal_eliminar","acc_predios","acc_ver_historial","acc_alertas_visita","es_admin_sistema"];
@@ -235,7 +239,7 @@ function entrar(u){
 function ir(id){
   const m=MODS.find(x=>x.id===id);window._modAct=id;
   document.querySelectorAll("nav button.m").forEach(b=>b.classList.toggle("act",b.id==="m_"+id));
-  $("main").innerHTML="";m.fn(m);
+  $("main").innerHTML="";try{const _r=m.fn(m);if(_r&&_r.catch)_r.catch(e=>errVista(e,true))}catch(e){errVista(e,true)}
 }
 function vSoon(m){$("main").innerHTML='<h2>'+m.ico+' '+m.txt+'</h2><div class="card soon"><div style="font-size:42px">🚧</div><p><b>Módulo en construcción</b><br>Se migra en las próximas etapas. Mientras tanto sigue disponible en la app de escritorio.</p></div>'}
 
