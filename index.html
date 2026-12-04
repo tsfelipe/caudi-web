@@ -1128,7 +1128,7 @@ async function sincCloud(){
 async function subirCloudinary(file,carpeta,publicId){
   if(!file)throw new Error("Seleccione un archivo");
   if(file.size>15*1024*1024)throw new Error("El archivo supera 15 MB");
-  const fd=new FormData();fd.append("file",file);fd.append("upload_preset",CLD_PRESET);fd.append("folder",carpeta);if(publicId)fd.append("public_id",publicId);
+  const fd=new FormData();fd.append("file",file);fd.append("upload_preset",CLD_PRESET);fd.append("folder",carpeta);if(publicId)fd.append("public_id",publicId+"_"+Date.now().toString(36));
   const rtype=/^image\//.test(file.type)?"image":(file.type==="application/pdf"?"image":"raw");
   const r=await fetch("https://api.cloudinary.com/v1_1/"+CLD_CLOUD+"/"+rtype+"/upload",{method:"POST",body:fd});
   const j=await r.json();if(!j.secure_url)throw new Error((j.error&&j.error.message)||"No se pudo subir el archivo");
