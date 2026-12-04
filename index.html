@@ -421,7 +421,7 @@ function trz(r){const toE=e=>x=>x.accion==="CAMBIO_ESTADO"&&new RegExp("→ "+e+
     firma:r.fecha_firma||evAud(r,x=>x.accion==="CAMBIO_ESTADO"&&/PENDIENTE_FIRMA → RESUELTO/.test(x.detalle||"")),
     resp:r.fecha_respuesta||r.fecha_cierre||evAud(r,x=>x.accion==="RESPUESTA_CARGADA")}}
 function trzCeldas(r){const t=trz(r);return [t.asig,t.visita,t.elab,t.firma,t.resp].map(v=>'<td style="white-space:nowrap;font-size:12px">'+(fFH(v)||"—")+'</td>').join("")}
-function trzBloque(r){const t=trz(r);return kv("Visita asignada",fFH(t.asig)||"—")+kv("Visita realizada",fFH(t.visita)||"—")+kv("Elaboración",fFH(t.elab)||"—")+kv("Firma",fFH(t.firma)||"—")+kv("Respuesta / cierre",fFH(t.resp)||"—")}
+function trzBloque(r){const t=trz(r);const kv=(l,x)=>'<div class="kv"><b>'+l+'</b><span>'+esc(x)+'</span></div>';return kv("Visita asignada",fFH(t.asig)||"—")+kv("Visita realizada",fFH(t.visita)||"—")+kv("Elaboración",fFH(t.elab)||"—")+kv("Firma",fFH(t.firma)||"—")+kv("Respuesta / cierre",fFH(t.resp)||"—")}
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
