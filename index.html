@@ -398,7 +398,7 @@ async function entregar(id){
 }
 async function revertir(id){
   if(!confirm("¿Revertir la entrega de este certificado?"))return;
-  try{await escribir("history","update",id,{entregado:false,fecha_entrega:""});window._entGo()}
+  try{await escribir("history","update",id,{entregado:false,fecha_entrega:"",recibido_por:"",entregado_por:""});window._entGo()}
   catch(e){alert("No se pudo guardar: "+e.message)}
 }
 
