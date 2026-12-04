@@ -607,7 +607,7 @@ async function auditar(r,accion,detalle,cols){
 }
 async function asignarVis(id){
   const r=_rad[id];
-  try{const us=await listarUsuarios();
+  try{const us=(await listarUsuarios()).filter(u=>u.permisos&&(u.permisos.es_visitador===true||u.permisos.es_visitador==="true"));if(!us.length){toast("No hay visitadores. Marque «Es visitador» a un usuario en Ajustes.");return}
     modal('<h3>👷 Asignar visita — '+esc(r.numero_radicado)+'</h3><label>Visitador</label><select id="av">'+us.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name||u.username)+' ('+esc(u.username)+')</option>').join("")+'</select><div class="acts"><button class="btn" id="avb">Asignar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
     $("avb").onclick=async()=>{const v=$("av").value;try{
       await auditar(r,"VISITA_ASIGNADA","Asignada a "+v,{estado:"EN_VISITA",visita_asignada_a:v,fecha_asignacion_visita:ahora()});
@@ -745,7 +745,7 @@ function editarPredio(cod){
 /* ---------- AJUSTES: USUARIOS Y PERMISOS ---------- */
 const PERM_DEF=[
  ["🗂️ Acceso a módulos",[["mod_estratificacion","Ver Estratificación / Historial"],["mod_secretaria","Ver Ventanilla única"],["mod_entrega","Ver Entregas"],["mod_dashboard","Ver Dashboard"],["mod_consolidado","Ver Consolidado"],["mod_mapa","Ver Mapa"],["mod_ajustes","Ver Ajustes"]]],
- ["⚡ Acciones",[["acc_generar_pdf","Generar certificados"],["acc_editar_certificado","Editar certificados"],["acc_marcar_firmado","Confirmar firma"],["acc_editar","Editar radicados"],["acc_asignar","Asignar visitas"],["acc_ver_fotos","Ver fotos"],["acc_ver_notas","Ver notas de visita"],["acc_entrega","Marcar entregas"],["acc_consolidado","Exportar consolidado"],["acc_reportes","Generar reportes"],["acc_ver_historial","Ver historial de acciones"],["acc_alertas_visita","Alertas de visita"],["acc_borrar","Borrar registros"]]],
+ ["⚡ Acciones",[["acc_generar_pdf","Generar certificados"],["acc_editar_certificado","Editar certificados"],["acc_marcar_firmado","Confirmar firma"],["acc_editar","Editar radicados"],["acc_asignar","Asignar visitas"],["es_visitador","Es visitador (aparece en la lista al asignar visitas)"],["acc_ver_fotos","Ver fotos"],["acc_ver_notas","Ver notas de visita"],["acc_entrega","Marcar entregas"],["acc_consolidado","Exportar consolidado"],["acc_reportes","Generar reportes"],["acc_ver_historial","Ver historial de acciones"],["acc_alertas_visita","Alertas de visita"],["acc_borrar","Borrar registros"]]],
  ["📥 Portal y predios",[["acc_portal","Gestionar solicitudes del portal"],["acc_portal_eliminar","Eliminar solicitudes del portal"],["acc_predios","Gestionar predios (DANE)"]]],
  ["🔐 Sistema",[["es_admin_sistema","Administrador (acceso total)"]]]
 ];
