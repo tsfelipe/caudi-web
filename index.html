@@ -471,15 +471,15 @@ async function importarRad(file){
     const norm=k=>String(k).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
     const data=rows.map(r=>{const o={};Object.keys(r).forEach(k=>o[norm(k)]=String(r[k]).trim());return o});
     const falt=["remitente","cedula","telefono","direccion"].filter(c=>!(c in data[0]));
-    if(falt.length){alert("El Excel no tiene estas columnas requeridas:\n"+falt.join(", ")+"\n\nColumnas encontradas: "+Object.keys(data[0]).join(", ")+"\n\nColumnas esperadas: Remitente, Cedula, Telefono, Direccion, Email, Barrio, Proceso_Destino, Asunto");return}
+    if(falt.length){alert("El Excel no tiene estas columnas requeridas:\n"+falt.join(", ")+"\n\nColumnas encontradas: "+Object.keys(data[0]).join(", ")+"\n\nColumnas esperadas: Remitente, Cedula, Telefono, Direccion, Email, Barrio, Proceso_Destino, Asunto, Radicado (opcional)");return}
     const buenas=data.filter(r=>r.remitente&&r.cedula);
     if(!confirm("Se importarán "+buenas.length+" radicados"+(data.length-buenas.length?" ("+(data.length-buenas.length)+" filas sin remitente o cédula se omiten)":"")+".\n¿Continuar?"))return;
     const hoy=hoyL(),venc=sumarHab(hoy,15),yy=String(new Date().getFullYear()%100);
-    let ok=0;const err=[];const base=Date.now();
+    let ok=0;const err=[];const base=Date.now();const EXIST=new Set(((await get("radicados","")).data||[]).map(x=>x.id));
     $("vs").textContent="Importando…";
     for(let i=0;i<buenas.length;i++){
-      const r=buenas[i];const rad=yy+String(base+i).slice(-7);
-      try{await escribir("radicados","upsert",rad,{id:rad,numero_radicado:rad,fecha_radicacion_fisica:hoy,fecha_registro_app:ahora(),fecha_vencimiento:venc,remitente:r.remitente.toUpperCase(),cedula:r.cedula,telefono:r.telefono||"",email:r.email||"",direccion:(r.direccion||"").toUpperCase(),barrio:r.barrio||"",asunto:r.asunto||"",proceso_destino:r.proceso_destino||"Estratificación",estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Importado desde Excel (web)"}],fotos_visita:{},extra:{importado_excel:true}});ok++}
+      const r=buenas[i];const rad=String(r.radicado||r.numero_radicado||"").trim()||yy+String(base+i).slice(-7);if(EXIST.has(sanId(rad))){err.push("Fila "+(i+2)+": el radicado "+rad+" ya existe (se omitió)");continue}
+      try{await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:hoy,fecha_registro_app:ahora(),fecha_vencimiento:venc,remitente:r.remitente.toUpperCase(),cedula:r.cedula,telefono:r.telefono||"",email:r.email||"",direccion:(r.direccion||"").toUpperCase(),barrio:r.barrio||"",asunto:r.asunto||"",proceso_destino:r.proceso_destino||"Estratificación",estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Importado desde Excel (web)"}],fotos_visita:{},extra:{importado_excel:true}});EXIST.add(sanId(rad));ok++}
       catch(e){err.push("Fila "+(i+2)+": "+String(e.message).slice(0,60))}
       $("vs").textContent="Importando… "+(i+1)+" / "+buenas.length;
     }
