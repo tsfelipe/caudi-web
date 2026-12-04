@@ -346,7 +346,7 @@ async function papelera(accion,id){
   const t=await r.text();if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(_){}throw new Error(m)}return JSON.parse(t);
 }
 async function vPapelera(m){
-  $("main").innerHTML='<h2>🗑️ Papelera</h2><div class="card"><div class="est">Lo que se borra en CauDi (radicados y certificados) queda aquí y se puede restaurar.</div>'+(perms.es_admin_sistema?'<div class="acts"><button class="btn sec" id="pv" style="color:#b91c1c">Vaciar papelera</button></div>':'')+'</div><div class="est" id="ps"></div><div id="pr"></div>';
+  $("main").innerHTML='<h2>🗑️ Papelera</h2><div class="card"><div class="est">Lo que se borra en CauDi (radicados y certificados) queda aquí y se puede restaurar.</div>'+(perms.es_admin_sistema?'<div class="acts"><button class="btn sec" id="pv" style="color:#b91c1c">Vaciar papelera</button> <button class="btn sec" id="pcs">☁️ Sincronizar Cloudinary</button></div>':'')+'</div><div class="est" id="ps"></div><div id="pr"></div>';
   const go=async()=>{
     $("ps").textContent="Cargando…";
     try{const l=await papelera("listar");window._pap={};l.forEach(x=>_pap[x.id]=x);
@@ -357,7 +357,7 @@ async function vPapelera(m){
       $("pr").querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Restaurar este elemento?"))return;try{await papelera("restaurar",b.dataset.r);toast("Restaurado",true);go()}catch(e){toast("Error: "+e.message)}});
     }catch(e){$("ps").textContent="Error: "+e.message}
   };
-  if($("pv"))$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{const _l=await papelera("listar");const _u=[];_l.forEach(x=>{(JSON.stringify(x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]).forEach(u=>_u.push(u))});await papelera("vaciar");let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const rs=j.resultados||[];const ok=rs.filter(z=>z.ok).length,uso=rs.filter(z=>/en uso/.test(z.motivo||"")).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"+(uso?" ("+uso+" se conservan porque otro registro los usa)":"")}}catch(e){_m=" · (no se pudieron borrar los archivos en Cloudinary)"}toast("Papelera vaciada"+_m,true);go()}catch(e){toast("Error: "+e.message)}};
+  if($("pv"))$("pcs").onclick=sincCloud;$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{const _l=await papelera("listar");const _u=[];_l.forEach(x=>{(JSON.stringify(x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]).forEach(u=>_u.push(u))});await papelera("vaciar");let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const rs=j.resultados||[];const ok=rs.filter(z=>z.ok).length,uso=rs.filter(z=>/en uso/.test(z.motivo||"")).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"+(uso?" ("+uso+" se conservan porque otro registro los usa)":"")}}catch(e){_m=" · (no se pudieron borrar los archivos en Cloudinary)"}toast("Papelera vaciada"+_m,true);go()}catch(e){toast("Error: "+e.message)}};
   go();
 }
 
@@ -1109,6 +1109,22 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrarVisor()});
 
 /* ===== Ventanilla: subir PDFs, responder, editar ===== */
 const CLD_CLOUD="dsv6yewzd",CLD_PRESET="caudi_unsigned";
+async function borrarCld(urls){try{urls=[...new Set((urls||[]).filter(u=>typeof u==="string"&&/res\.cloudinary\.com/.test(u)))];if(!urls.length)return[];const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls})});const j=await r.json();return j.resultados||[]}catch(e){return[]}}
+async function sincCloud(){
+  const b=$("pcs");b.disabled=true;b.textContent="Analizando Cloudinary… (hasta 1 min)";
+  const call=async(extra)=>{const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/huerfanos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({u:CRED.u,h:CRED.h},extra||{}))});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||"Error");return j};
+  try{
+    const j=await call();
+    b.disabled=false;b.textContent="☁️ Sincronizar Cloudinary";
+    if(!j.sobrantes){toast("Cloudinary ya está sincronizado: "+j.total_nube+" archivos, todos en uso"+(j.faltan_en_nube?" · ⚠️ "+j.faltan_en_nube+" enlace(s) de CauDi sin archivo":""),true);return}
+    const det=Object.entries(j.sobrantes_por_carpeta||{}).slice(0,8).map(([k,v])=>k.replace("caudi/","")+": "+v.n+" ("+v.mb+" MB)").join("\n");
+    if(!confirm("Se encontraron "+j.sobrantes+" archivo(s) en Cloudinary ("+j.mb_sobrantes+" MB) que ya no usa ningún registro de CauDi.\n\n"+det+"\n\nNo se tocan los archivos en uso ni las carpetas expedientes / respaldo.\nEsta acción NO se puede deshacer. ¿Borrarlos?"))return;
+    b.disabled=true;let tot=0,quedan=j.sobrantes;
+    for(let i=0;i<10&&quedan>0;i++){b.textContent="Borrando… "+tot+" de "+j.sobrantes;const k=await call({borrar:true,max:300});tot+=k.borrados||0;quedan=k.sobrantes-(k.borrados||0);if(!k.borrados)break}
+    toast(tot+" archivo(s) borrados de Cloudinary",true)
+  }catch(e){toast("Error: "+e.message)}
+  b.disabled=false;b.textContent="☁️ Sincronizar Cloudinary"
+}
 async function subirCloudinary(file,carpeta,publicId){
   if(!file)throw new Error("Seleccione un archivo");
   if(file.size>15*1024*1024)throw new Error("El archivo supera 15 MB");
@@ -1132,7 +1148,7 @@ function subirPdfRad(id,tipo){
       const url=await subirCloudinary(f,"caudi/radicados/"+(ent?"entradas":"respuestas")+"/"+id,ent?"entrada":"respuesta");
       if(ent)await auditar(r,"PDF_ENTRADA","Documento de entrada cargado (web)",{pdf_entrada:url});
       else{const nota=($("spn").value||"").trim();await auditar(r,"RESPUESTA_CARGADA","Respuesta cargada y radicado resuelto (web)"+(nota?" · "+nota:""),{pdf_respuesta:url,estado:"RESUELTO",respondido_por:USER.username})}
-      closeModal();ir(window._modAct||"inicio");
+      try{await borrarCld([ent?r.pdf_entrada:r.pdf_respuesta].filter(u=>u&&u!==url))}catch(e){}closeModal();ir(window._modAct||"inicio");
     }catch(e){$("sperr").textContent="No se pudo guardar: "+e.message;$("spb").disabled=false;$("spb").textContent="Subir y guardar"}
   };
 }
