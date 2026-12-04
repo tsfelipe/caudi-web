@@ -408,6 +408,20 @@ function sumarHab(f,n){const d=new Date(f+"T12:00:00");let c=0;while(c<n){d.setD
 const sanId=i=>String(i||"").replace(/\//g,"-");
 const ESTADOS={PENDIENTE:["Pendiente","b-pen"],INCOMPLETO:["Incompleto","b-pen"],EN_VISITA:["En visita","b-vis"],VISITA_REALIZADA:["Visita realizada","b-vis"],EN_ELABORACION:["En elaboración","b-vis"],PENDIENTE_FIRMA:["Pend. firma","b-vis"],RESUELTO:["Resuelto","b-res"],CANCELADO_USUARIO:["Cancelado","b-otr"]};
 const estB=e=>{const x=ESTADOS[e]||[e||"—","b-otr"];return '<span class="badge '+x[1]+'">'+esc(x[0])+'</span>'};
+/* ---------- TRAZABILIDAD ---------- */
+function fFH(v){if(!v)return "";const s=String(v),p=n=>String(n).padStart(2,"0");
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
+  if(/(Z|[+-]\d\d:?\d\d)$/.test(s)){const d=new Date(s);if(!isNaN(d))return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear()+" "+p(d.getHours())+":"+p(d.getMinutes())}
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+":"+m[5]:s.slice(0,16)}
+function evAud(r,test){const a=(r.auditoria||[]).filter(test);return a.length?a[a.length-1].ts:""}
+function trz(r){const toE=e=>x=>x.accion==="CAMBIO_ESTADO"&&new RegExp("→ "+e+"\\b").test(x.detalle||"");
+  return {asig:r.fecha_asignacion_visita||evAud(r,x=>x.accion==="VISITA_ASIGNADA"),
+    visita:r.fecha_visita_real||evAud(r,toE("VISITA_REALIZADA")),
+    elab:r.fecha_elaboracion||evAud(r,x=>x.accion==="CERTIFICADO_GENERADO"||toE("EN_ELABORACION")(x)),
+    firma:r.fecha_firma||evAud(r,x=>x.accion==="CAMBIO_ESTADO"&&/PENDIENTE_FIRMA → RESUELTO/.test(x.detalle||"")),
+    resp:r.fecha_respuesta||r.fecha_cierre||evAud(r,x=>x.accion==="RESPUESTA_CARGADA")}}
+function trzCeldas(r){const t=trz(r);return [t.asig,t.visita,t.elab,t.firma,t.resp].map(v=>'<td style="white-space:nowrap;font-size:12px">'+(fFH(v)||"—")+'</td>').join("")}
+function trzBloque(r){const t=trz(r);return kv("Visita asignada",fFH(t.asig)||"—")+kv("Visita realizada",fFH(t.visita)||"—")+kv("Elaboración",fFH(t.elab)||"—")+kv("Firma",fFH(t.firma)||"—")+kv("Respuesta / cierre",fFH(t.resp)||"—")}
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
@@ -427,14 +441,14 @@ function vVentanilla(m){
   $("main").innerHTML='<h2>🗂️ Ventanilla única</h2><div class="card"><div class="row"><input id="vq" placeholder="Buscar radicado, remitente, cédula, asunto…"><select id="ve"><option value="">Todos los estados</option>'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'">'+ESTADOS[k][0]+'</option>').join("")+'</select><button class="btn" id="vb">Buscar</button><button class="btn" id="vn" style="background:linear-gradient(135deg,#10b981,#059669)">➕ Nuevo radicado</button>'+(perms.acc_editar?'<button class="btn sec" id="vimp">📥 Importar desde Excel</button><input type="file" id="vif" accept=".xlsx,.xls" class="hidden">':'')+'</div></div><div class="est" id="vs"></div><div id="vr"></div>';
   const go=async()=>{
     const t=$("vq").value.trim(),e=$("ve").value;
-    let q="radicados?select="+RCOLS+"&order=fecha_radicacion_fisica.desc.nullslast,fecha_registro_app.desc.nullslast&limit=1000";
+    let q="radicados?select="+RCOLS+"&order=fecha_radicacion_fisica.desc.nullslast,fecha_registro_app.desc.nullslast&limit=5000";
     if(e)q+="&estado=eq."+e;
     if(t.length>=2){const l="*"+t.replace(/[*,()]/g,"")+"*";q+="&or=("+["numero_radicado","remitente","cedula","asunto","direccion","barrio"].map(c=>c+".ilike."+l).join(",")+")"}
     $("vs").textContent="Cargando…";
     try{const {data}=await get(q);_rad={};data.forEach(r=>{const x=r.extra||{};delete r.extra;Object.keys(x).forEach(k=>{if(r[k]==null)r[k]=x[k]});_rad[r.id]=r});
-      $("vs").textContent=data.length+" radicado(s)"+(data.length>=1000?" (mostrando los 1000 más recientes; afine la búsqueda)":"");
-      $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>F. radicado</th><th>Remitente</th><th>Cédula</th><th>Barrio</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
-        +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+fRad(r)+'</td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
+      $("vs").textContent=data.length+" radicado(s)"+(data.length>=5000?" (mostrando los 5000 más recientes; afine la búsqueda)":"");
+      $("vr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>F. radicado</th><th>Remitente</th><th>Cédula</th><th>Barrio</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Vence</th><th>Visitador</th><th>Visita asignada</th><th>Visita realizada</th><th>Elaboración</th><th>Firma</th><th>Respuesta</th><th></th></tr></thead><tbody>'
+        +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+fRad(r)+'</td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+esc(r.proceso_destino)+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td>'+trzCeldas(r)+'<td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>':"";
     }catch(err){$("vs").textContent="Error: "+err.message}
   };
   if(window._ventFiltro){$("ve").value=window._ventFiltro;window._ventFiltro=null}window._vGo=go;$("vb").onclick=go;$("ve").onchange=go;$("vn").onclick=nuevoRad;if($("vimp")){$("vimp").onclick=()=>{$("vif").value="";$("vif").click()};$("vif").onchange=()=>{const f=$("vif").files[0];if(f)importarRad(f)}};$("vq").addEventListener("keydown",e=>{if(e.key==="Enter")go()});go();
@@ -462,7 +476,7 @@ function verRad(id){
   if(perms.acc_editar)b.push('<button class="btn sec" onclick="subirPdfRad(\''+esc(id)+'\',\'entrada\')">📥 '+(r.pdf_entrada?'Reemplazar':'Subir')+' PDF entrada</button>');
   if(perms.acc_editar)b.push('<button class="btn" style="background:#059669" onclick="subirPdfRad(\''+esc(id)+'\',\'respuesta\')">✅ Responder / completar con PDF</button>');
   if(perms.acc_borrar)b.push('<button class="btn" style="background:#dc2626" onclick="borrarRad(\''+esc(id)+'\')">🗑️ Eliminar</button>');
-  modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+stepperRad(r)+siguienteRad(r,id)+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+kv("Registrado por",r.registrado_por)
+  modal('<h3>📄 '+esc(r.numero_radicado)+' '+estB(r.estado)+'</h3>'+stepperRad(r)+siguienteRad(r,id)+kv("Remitente",r.remitente)+kv("Cédula",r.cedula)+kv("Teléfono",[r.telefono,r.telefono2].filter(Boolean).join(" / "))+kv("Email",r.email)+kv("Dirección",r.direccion)+kv("Barrio",r.barrio)+kv("Destino",r.proceso_destino)+kv("Responsable",r.responsable)+kv("Radicación física",fmtF(r.fecha_radicacion_fisica))+kv("Vencimiento",fmtF(r.fecha_vencimiento))+kv("Visitador",r.visita_asignada_a)+trzBloque(r)+kv("Registrado por",r.registrado_por)
    +'<div class="kv" style="display:block"><b>Asunto</b><div style="margin-top:4px">'+esc(r.asunto||"—")+'</div></div>'
    +'<div class="acts">'+(r.pdf_entrada?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_entrada)+'">📎 PDF entrada</a>':'')+(r.pdf_respuesta?'<a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(r.pdf_respuesta)+'">📎 PDF respuesta</a>':'')+b.join("")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>'
    +(aud?'<div style="margin-top:14px"><b style="font-size:12px;color:var(--muted)">HISTORIAL</b>'+aud+'</div>':""));
@@ -498,8 +512,8 @@ function _flat(data){_rad=_rad||{};data.forEach(r=>{const x=r.extra||{};delete r
 async function cargarFestivos(){try{const c=await cfgGet(["festivos"]);const l=(c.festivos||{}).lista;if(Array.isArray(l)&&l.length){FESTIVOS.length=0;l.forEach(x=>FESTIVOS.push(String(x).slice(0,10)))}}catch(_){}}
 function fRad(r){const f=String(r.fecha_radicacion_fisica||"").slice(0,10);return esc(f)+(f>hoyL()?' <span title="Fecha en el futuro: revise el año del radicado" style="color:#dc2626">⚠️</span>':'')}
 function tablaRad(data){
-  return '<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>F. radicado</th><th>Remitente</th><th>Cédula</th><th>Barrio</th><th>Asunto</th><th>Estado</th><th>Vence</th><th>Visitador</th><th></th></tr></thead><tbody>'
-  +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+fRad(r)+'</td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td><td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>';
+  return '<div class="card tablewrap"><table><thead><tr><th>Radicado</th><th>F. radicado</th><th>Remitente</th><th>Cédula</th><th>Barrio</th><th>Asunto</th><th>Estado</th><th>Vence</th><th>Visitador</th><th>Visita asignada</th><th>Visita realizada</th><th>Elaboración</th><th>Firma</th><th>Respuesta</th><th></th></tr></thead><tbody>'
+  +data.map(r=>'<tr ondblclick="abrirEnEmisor(\''+esc(r.id)+'\')" style="cursor:pointer" title="Doble clic: llevar al generador de certificados"><td><b>'+esc(r.numero_radicado)+'</b></td><td>'+fRad(r)+'</td><td>'+esc(r.remitente)+'</td><td>'+esc(r.cedula)+'</td><td>'+esc(r.barrio||r.direccion)+'</td><td style="max-width:240px">'+esc((r.asunto||"").slice(0,90))+'</td><td>'+estB(r.estado)+'</td><td>'+venceInfo(r)+'</td><td>'+esc(r.visita_asignada_a)+'</td>'+trzCeldas(r)+'<td><button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="verRad(\''+esc(r.id)+'\')">Abrir</button></td></tr>').join("")+'</tbody></table></div>';
 }
 /* --- Vencimientos --- */
 async function vVencimientos(m){
