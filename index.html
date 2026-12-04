@@ -120,7 +120,7 @@ const KEY="sb_publishable_HBHsyPZOrsbTLi278H8AYw_Yw41oG2u";
 const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmtF=f=>{if(!f)return"—";const d=new Date(f);return isNaN(d)?f:d.toLocaleDateString("es-CO",{day:"2-digit",month:"2-digit",year:"numeric"})};
+const fmtF=f=>{if(!f)return"—";const _m=String(f).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(_m)return _m[3]+"/"+_m[2]+"/"+_m[1];const d=new Date(f);return isNaN(d)?f:d.toLocaleDateString("es-CO",{day:"2-digit",month:"2-digit",year:"numeric"})};
 const isT=v=>v===true||String(v)==="true";
 let USER=null, perms={};
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
