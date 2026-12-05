@@ -601,6 +601,15 @@ function cols(){document.querySelectorAll('.tablewrap table').forEach(function(t
 let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(cols,300)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
 })();
+(function(){
+const st0=document.createElement('style');st0.id='ux5';st0.textContent='#ik .kpi{cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s}#ik .kpi:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.35)}#ik .kpi::after{content:"›";position:absolute;right:10px;top:6px;opacity:.5;font-size:18px}@media(min-width:761px){nav .grp{cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}nav .grp::after{content:"▾";opacity:.6;font-size:11px}nav .grp.cl::after{content:"▸"}nav button.m.gcl{display:none}}';document.head.appendChild(st0);
+const KEY='caudi_grp';let st={};try{st=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+function apply(){const n=document.getElementById('nav');if(!n)return;let cl=false;[...n.children].forEach(function(c){if(c.classList.contains('grp')){c.dataset.n=c.textContent.trim();cl=!!st[c.dataset.n];c.classList.toggle('cl',cl)}else if(c.matches('button.m')){c.classList.toggle('gcl',cl&&!c.classList.contains('act'))}})}
+document.addEventListener('click',function(e){const g=e.target.closest&&e.target.closest('nav .grp');if(!g)return;const k=g.dataset.n||g.textContent.trim();st[k]=!st[k];try{localStorage.setItem(KEY,JSON.stringify(st))}catch(x){}apply()});
+const _ir2=ir;ir=function(){const r=_ir2.apply(this,arguments);try{apply()}catch(e){}return r};
+let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(apply,150)}).observe(document.body,{childList:true,subtree:true});apply()}
+if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
