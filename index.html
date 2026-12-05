@@ -931,9 +931,10 @@ function vPredios(m){
   const go=async()=>{
     const t=$("pq").value.trim();
     if(t.length<3){$("ps").textContent="Escriba al menos 3 caracteres.";return}
+    let dp="";if(/^[\d\s-]{3,}$/.test(t)){const dg=t.replace(/\D/g,"");const L=[2,3,1,3,3,4,5,4,5];let p=0;const pa=[];for(const n of L){if(p>=dg.length)break;pa.push(dg.slice(p,p+n));p+=n}dp=pa.join("-")}
     const l="*"+t.replace(/[*,()]/g,"")+"*";
     $("ps").textContent="Buscando…";
-    try{const [{data},bar]=await Promise.all([get("predios?select=*&or=(predio.ilike."+l+",direccion.ilike."+l+")&order=predio.asc&limit=100"),cargarBarrios()]);
+    try{const [{data},bar]=await Promise.all([get("predios?select=*&or=(predio.ilike."+l+",direccion.ilike."+l+(dp?",predio.ilike."+dp+"*":"")+")&order=predio.asc&limit=100"),cargarBarrios()]);
       _pre={};data.forEach(p=>_pre[p.predio]=p);
       $("ps").textContent=data.length+" predio(s)"+(data.length===100?" (primeros 100; afine la búsqueda)":"");
       $("pr").innerHTML=data.length?'<div class="card tablewrap"><table><thead><tr><th>Código catastral</th><th>Dirección</th><th>Barrio</th><th>Estrato</th><th>Origen</th><th>Actualizado</th><th></th></tr></thead><tbody>'
