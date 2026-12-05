@@ -191,8 +191,8 @@ window.addEventListener("unhandledrejection",ev=>{ev.preventDefault();errVista(e
 function calcPerms(u){
   const ALL=["mod_estratificacion","mod_secretaria","mod_entrega","mod_consolidado","mod_dashboard","mod_mapa","mod_ajustes","acc_editar","acc_borrar","acc_generar_pdf","acc_editar_certificado","acc_marcar_firmado","acc_asignar","acc_ver_fotos","acc_ver_notas","acc_entrega","acc_consolidado","acc_reportes","acc_portal","acc_portal_eliminar","acc_predios","acc_ver_historial","acc_alertas_visita","es_admin_sistema"];
   const p={};
-  if(String(u.username).toLowerCase()==="admin"||(u.permisos&&u.permisos.es_admin_sistema===true)){ALL.forEach(k=>p[k]=true);return p}
-  ALL.forEach(k=>p[k]=!!(u.permisos&&u.permisos[k]));return p;
+  if(String(u.username).toLowerCase()==="admin"||(u.permisos&&u.permisos.es_admin_sistema===true)){ALL.forEach(k=>p[k]=true);p.es_visitador=!!(u.permisos&&isT(u.permisos.es_visitador));return p}
+  ALL.forEach(k=>p[k]=!!(u.permisos&&u.permisos[k]));p.es_visitador=!!(u.permisos&&isT(u.permisos.es_visitador));return p;
 }
 
 /* ---------- MENÚ ---------- */
