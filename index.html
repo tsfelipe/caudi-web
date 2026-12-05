@@ -197,7 +197,8 @@ function calcPerms(u){
 
 /* ---------- MENÚ ---------- */
 const MODS=[
- {id:"inicio",ico:"🏠",txt:"Inicio",perm:null,fn:vInicio},
+ {id:"visitas",ico:"👷",txt:"Mis visitas",perm:"es_visitador",fn:vVisitas},
+  {id:"inicio",ico:"🏠",txt:"Inicio",perm:null,fn:vInicio},
  {id:"consulta",ico:"🔎",txt:"Consulta",perm:null,fn:vConsulta},
  {id:"buscar",ico:"🔍",txt:"Búsqueda global",perm:null,fn:vBuscar},
  {id:"emitir",ico:"🖨️",txt:"Emitir certificado",perm:"acc_generar_pdf",fn:vEmitir},
@@ -226,7 +227,7 @@ function iniciarInactividad(){
   if(!window._actOn){window._actOn=1;["mousemove","keydown","click","touchstart","scroll"].forEach(ev=>addEventListener(ev,()=>{_ultAct=Date.now()},{passive:true}))}
   clearInterval(_idleT);_idleT=setInterval(()=>{if(USER&&Date.now()-_ultAct>MAXMIN*60*1000){clearInterval(_idleT);clearInterval(_pingT);salir();try{toast("Sesión cerrada por inactividad ("+MAXMIN+" min).",false)}catch(_){}}},30000);
 }
-const GRUPOS_MENU=[["",["inicio"]],["Trámites",["ventanilla","vencimientos","portal","emitir","entrega"]],["Consultas",["consulta","buscar","historial","predios","mapa"]],["Reportes",["dashboard","informes","consolidado"]],["Administración",["papelera","auditoria","ajustes"]]];
+const GRUPOS_MENU=[["",["visitas","inicio"]],["Trámites",["ventanilla","vencimientos","portal","emitir","entrega"]],["Consultas",["consulta","buscar","historial","predios","mapa"]],["Reportes",["dashboard","informes","consolidado"]],["Administración",["papelera","auditoria","ajustes"]]];
 function entrar(u){
   USER=u;perms=calcPerms(u);cargarFestivos();despertarEmisor();iniciarInactividad();
   $("login").classList.add("hidden");$("app").classList.remove("hidden");
@@ -234,7 +235,7 @@ function entrar(u){
   $("nav").innerHTML='<div class="brand">🏛️ CAUDI<small>Caucasia Digital · Web</small></div>'
    +GRUPOS_MENU.map(g=>{const it=g[1].map(i=>vis.find(m=>m.id===i)).filter(Boolean);return it.length?(g[0]?'<div class="grp">'+g[0]+'</div>':'')+it.map(m=>'<button class="m" id="m_'+m.id+'" onclick="ir(\''+m.id+'\')">'+m.ico+' '+m.txt+'</button>').join(""):""}).join("")
    +'<div class="user"><b>'+esc(u.name||u.username)+'</b>'+esc(u.area||"")+'<br><button onclick="miClave()">🔑 Mi clave</button> <button onclick="salir()">Cerrar sesión</button></div>';
-  ir(vis[0].id);
+  ir(perms.es_visitador&&!perms.mod_secretaria?"visitas":vis[0].id);
 }
 function ir(id){
   const m=MODS.find(x=>x.id===id);window._modAct=id;
@@ -424,6 +425,41 @@ function trzCeldas(r){return '<td><button class="btn sec" style="padding:6px 12p
 function verTraz(id){const r=_rad[id];if(!r)return;const t=trz(r);const pasos=[["Radicación",r.fecha_radicacion||r.fecha_registro_app],["Visita asignada",t.asig],["Visita realizada",t.visita],["Elaboración",t.elab],["Firma",t.firma],["Respuesta / cierre",t.resp]];const fila=p=>'<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border,#eee)"><span style="width:18px">'+(p[1]?"✅":"⬜")+'</span><b style="flex:1">'+p[0]+'</b><span style="white-space:nowrap">'+(fFH(p[1])||"Pendiente")+'</span></div>';const aud=(r.auditoria||[]).slice(-8).reverse().map(a=>'<div style="font-size:12px;color:var(--muted);padding:2px 0">'+esc(fFH(a.ts))+" · "+esc(a.usuario||a.user||"")+" · "+esc(a.accion||"")+" "+esc(a.detalle||"")+'</div>').join("");modal('<h3>📅 Trazabilidad · '+esc(r.numero_radicado||id)+" "+estB(r.estado)+'</h3>'+pasos.map(fila).join("")+(aud?'<h4 style="margin:14px 0 4px">Últimos movimientos</h4>'+aud:"")+'<div style="margin-top:14px;text-align:right"><button class="btn sec" onclick="closeModal()">Cerrar</button></div>')}
 
 function trzBloque(r){const t=trz(r);const kv=(l,x)=>'<div class="kv"><b>'+l+'</b><span>'+esc(x)+'</span></div>';return kv("Visita asignada",fFH(t.asig)||"—")+kv("Visita realizada",fFH(t.visita)||"—")+kv("Elaboración",fFH(t.elab)||"—")+kv("Firma",fFH(t.firma)||"—")+kv("Respuesta / cierre",fFH(t.resp)||"—")}
+/* ---------- MIS VISITAS (visitadores, móvil) ---------- */
+const FOTOS_VIS=[["fachada","Fachada"],["piso","Piso"],["techo","Techo"],["cocina","Cocina"],["bano","Baño"]];
+const kvm=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
+let _gps=null;
+function reducirImg(file){return new Promise(res=>{try{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);res(b?new File([b],"foto.jpg",{type:"image/jpeg"}):file)},"image/jpeg",0.82)};im.onerror=()=>{URL.revokeObjectURL(u);res(file)};im.src=u}catch(e){res(file)}})}
+async function vVisitas(m){
+  $("main").innerHTML='<h2>👷 Mis visitas</h2><div class="est" id="mvs">Cargando…</div><div id="mvl"></div>';
+  const q="radicados?select="+RCOLS+"&visita_asignada_a=eq."+encodeURIComponent(USER.username)+"&estado=eq.EN_VISITA&order=fecha_asignacion_visita.asc.nullslast&limit=500";
+  const {data}=await get(q);
+  data.forEach(r=>{_rad[r.id]=r});
+  $("mvs").textContent=data.length?data.length+" visita(s) pendiente(s)":"No tiene visitas pendientes.";
+  $("mvl").innerHTML=data.map(r=>{const dir=[r.direccion,r.barrio].filter(Boolean).join(", ");const tel=String(r.telefono||"").replace(/[^\d+]/g,"");
+    return '<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:16px">'+esc(r.numero_radicado)+'</b>'+estB(r.estado)+'</div>'
+     +kvm("Solicitante",r.remitente)+kvm("Dirección",dir||"—")+kvm("Teléfono",r.telefono)+kvm("Asignada",fFH(r.fecha_asignacion_visita)||"—")+kvm("Asunto",r.asunto)
+     +'<div class="acts" style="flex-wrap:wrap;margin-top:10px"><a class="btn sec" style="text-decoration:none;padding:12px 16px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((dir||"")+", Caucasia, Antioquia")+'">🗺️ Cómo llegar</a>'+(tel?'<a class="btn sec" style="text-decoration:none;padding:12px 16px" href="tel:'+esc(tel)+'">📞 Llamar</a>':'')+'<button class="btn" style="padding:12px 16px" onclick="regVisita(\''+esc(r.id)+'\')">📋 Registrar visita</button></div></div>'}).join("");
+}
+function regVisita(id){const r=_rad[id];if(!r)return;_gps=null;
+  modal('<h3>📋 Registrar visita — '+esc(r.numero_radicado)+'</h3><div style="font-size:13px;color:var(--muted)">'+esc(r.remitente||"")+' · '+esc([r.direccion,r.barrio].filter(Boolean).join(", "))+'</div>'
+   +'<label>Observaciones de la visita</label><textarea id="rvn" rows="4" style="width:100%" placeholder="Describa lo encontrado en el predio…"></textarea>'
+   +'<label>Fotos (toque para abrir la cámara)</label>'+FOTOS_VIS.map(f=>'<div style="margin:6px 0"><b style="font-size:13px">'+f[1]+'</b><input type="file" accept="image/*" capture="environment" id="rvf_'+f[0]+'"></div>').join("")
+   +'<div style="margin:10px 0"><button class="btn sec" id="rvg" type="button">📍 Tomar ubicación</button> <span id="rvgs" style="font-size:12px"></span></div>'
+   +'<div class="est" id="rvs"></div><div class="acts"><button class="btn" id="rvb" style="padding:12px 18px">Guardar visita</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("rvg").onclick=()=>{if(!navigator.geolocation){$("rvgs").textContent="Este equipo no permite ubicación";return}$("rvgs").textContent="Buscando…";navigator.geolocation.getCurrentPosition(p=>{_gps={lat:+p.coords.latitude.toFixed(7),lng:+p.coords.longitude.toFixed(7)};$("rvgs").textContent="✅ Ubicación guardada"},e=>{$("rvgs").textContent="No se pudo obtener la ubicación"},{enableHighAccuracy:true,timeout:15000})};
+  $("rvb").onclick=async()=>{const nota=$("rvn").value.trim();const arch=FOTOS_VIS.map(f=>[f[0],$("rvf_"+f[0]).files[0]]).filter(x=>x[1]);
+    if(!nota&&!arch.length){toast("Escriba una observación o tome al menos una foto");return}
+    const b=$("rvb");b.disabled=true;
+    try{const fotos={...(r.fotos_visita||{})};const carpeta="caudi/radicados/visitas/"+String(r.numero_radicado).replace(/[^\w-]/g,"_");
+      for(let i=0;i<arch.length;i++){$("rvs").textContent="Subiendo foto "+(i+1)+" de "+arch.length+"…";fotos[arch[i][0]]=await subirCloudinary(await reducirImg(arch[i][1]),carpeta,arch[i][0])}
+      $("rvs").textContent="Guardando…";
+      const cols={estado:"VISITA_REALIZADA",fotos_visita:fotos,fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username};
+      if(nota)cols.notas_visita=nota;if(_gps)cols.gps_visita=_gps;
+      await auditar(r,"CAMBIO_ESTADO","EN_VISITA → VISITA_REALIZADA · visita registrada por "+USER.username,cols);
+      closeModal();toast("Visita registrada",true);ir("visitas")
+    }catch(e){b.disabled=false;$("rvs").textContent="No se pudo guardar: "+e.message}};
+}
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
