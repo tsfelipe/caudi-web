@@ -407,7 +407,7 @@ async function revertir(id){
 const FESTIVOS=["2026-01-01","2026-01-12","2026-03-23","2026-04-02","2026-04-03","2026-05-01","2026-05-18","2026-06-08","2026-06-15","2026-06-29","2026-07-20","2026-08-07","2026-08-17","2026-10-12","2026-11-02","2026-11-16","2026-12-08","2026-12-25","2027-01-01","2027-01-11"];
 function sumarHab(f,n){const d=new Date(f+"T12:00:00");let c=0;while(c<n){d.setDate(d.getDate()+1);const w=d.getDay(),i=d.toISOString().slice(0,10);if(w!==0&&w!==6&&!FESTIVOS.includes(i))c++}return d.toISOString().slice(0,10)}
 const sanId=i=>String(i||"").replace(/\//g,"-");
-const ESTADOS={PENDIENTE:["Pendiente","b-pen"],INCOMPLETO:["Incompleto","b-pen"],EN_VISITA:["En visita","b-vis"],VISITA_REALIZADA:["Visita realizada","b-vis"],EN_ELABORACION:["En elaboración","b-vis"],PENDIENTE_FIRMA:["Pend. firma","b-vis"],RESUELTO:["Resuelto","b-res"],CANCELADO_USUARIO:["Cancelado","b-otr"]};
+const ESTADOS={PENDIENTE:["Pendiente","b-pen"],INCOMPLETO:["Incompleto","b-pen"],PENDIENTE_DOC:["Pend. documentos","b-pen"],EN_VISITA:["En visita","b-vis"],VISITA_REALIZADA:["Visita realizada","b-vis"],EN_ELABORACION:["En elaboración","b-vis"],PENDIENTE_FIRMA:["Pend. firma","b-vis"],RESUELTO:["Resuelto","b-res"],CANCELADO_USUARIO:["Cancelado","b-otr"]};
 const estB=e=>{const x=ESTADOS[e]||[e||"—","b-otr"];return '<span class="badge '+x[1]+'">'+esc(x[0])+'</span>'};
 /* ---------- TRAZABILIDAD ---------- */
 function fFH(v){if(!v)return "";const s=String(v),p=n=>String(n).padStart(2,"0");
@@ -417,7 +417,7 @@ function fFH(v){if(!v)return "";const s=String(v),p=n=>String(n).padStart(2,"0")
 function evAud(r,test){const a=(r.auditoria||[]).filter(test);return a.length?a[a.length-1].ts:""}
 function trz(r){const toE=e=>x=>x.accion==="CAMBIO_ESTADO"&&new RegExp("→ "+e+"\\b").test(x.detalle||"");
   return {asig:r.fecha_asignacion_visita||evAud(r,x=>x.accion==="VISITA_ASIGNADA"),
-    visita:r.fecha_visita_real||evAud(r,toE("VISITA_REALIZADA")),
+    visita:(r.estado==="EN_VISITA"||r.estado==="INCOMPLETO")?"":(r.fecha_visita_real||evAud(r,toE("VISITA_REALIZADA"))),
     elab:r.fecha_elaboracion||evAud(r,x=>x.accion==="CERTIFICADO_GENERADO"||toE("EN_ELABORACION")(x)),
     firma:r.fecha_firma||evAud(r,x=>x.accion==="CAMBIO_ESTADO"&&/PENDIENTE_FIRMA → RESUELTO/.test(x.detalle||"")),
     resp:r.fecha_respuesta||r.fecha_cierre||evAud(r,x=>x.accion==="RESPUESTA_CARGADA")}}
@@ -426,40 +426,108 @@ function verTraz(id){const r=_rad[id];if(!r)return;const t=trz(r);const pasos=[[
 
 function trzBloque(r){const t=trz(r);const kv=(l,x)=>'<div class="kv"><b>'+l+'</b><span>'+esc(x)+'</span></div>';return kv("Visita asignada",fFH(t.asig)||"—")+kv("Visita realizada",fFH(t.visita)||"—")+kv("Elaboración",fFH(t.elab)||"—")+kv("Firma",fFH(t.firma)||"—")+kv("Respuesta / cierre",fFH(t.resp)||"—")}
 /* ---------- MIS VISITAS (visitadores, móvil) ---------- */
-const FOTOS_VIS=[["fachada","Fachada"],["piso","Piso"],["techo","Techo"],["cocina","Cocina"],["bano","Baño"]];
+const FOTOS_VIS=[["fachada","🏠","FACHADA"],["piso","⬜","PISO"],["techo","🔺","TECHO"],["bano","🚿","BAÑO"],["cocina","🍳","COCINA"],["anexo","📎","ANEXO/DOC"]];
 const kvm=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
-let _gps=null;
+let _VS={tab:"asignadas",cur:null,ph:{},gps:null,wid:null,L:{asignadas:[],seguimiento:[]}};
+const VCACHE=()=>"caudi_vis_"+(USER&&USER.username);
+function visCss(){if(document.getElementById("viscss"))return;const s=document.createElement("style");s.id="viscss";s.textContent=".vcard{cursor:pointer;border-left:6px solid #16a34a}.vcard.naranja{border-left-color:#f59e0b}.vcard.roja{border-left-color:#dc2626}.vtabs{display:flex;gap:8px;margin:12px 0}.vtabs button{flex:1;padding:12px;border-radius:10px;border:1px solid #94a3b8;background:transparent;color:inherit;font-weight:700;cursor:pointer}.vtabs button.act{background:#2563eb;color:#fff;border-color:#2563eb}.vres{display:flex;gap:8px;margin-bottom:6px}.vres div{flex:1;text-align:center;padding:8px;border-radius:10px;font-size:12px;font-weight:700}.vgps{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700}.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vph{aspect-ratio:1;border:2px dashed #94a3b8;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;color:inherit;cursor:pointer;font-size:12px;font-weight:700;overflow:hidden;position:relative;padding:0}.vph.ok{border:2px solid #16a34a}.vph img{width:100%;height:100%;object-fit:cover}.vst{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.vst div{padding:14px;border-radius:12px;background:rgba(37,99,235,.12);text-align:center;font-size:12px}.vst b{display:block;font-size:26px}";document.head.appendChild(s)}
 function reducirImg(file){return new Promise(res=>{try{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);res(b?new File([b],"foto.jpg",{type:"image/jpeg"}):file)},"image/jpeg",0.82)};im.onerror=()=>{URL.revokeObjectURL(u);res(file)};im.src=u}catch(e){res(file)}})}
-async function vVisitas(m){
-  $("main").innerHTML='<h2>👷 Mis visitas</h2><div class="est" id="mvs">Cargando…</div><div id="mvl"></div>';
-  const q="radicados?select="+RCOLS+"&visita_asignada_a=eq."+encodeURIComponent(USER.username)+"&estado=eq.EN_VISITA&order=fecha_asignacion_visita.asc.nullslast&limit=500";
-  const {data}=await get(q);
-  data.forEach(r=>{_rad[r.id]=r});
-  $("mvs").textContent=data.length?data.length+" visita(s) pendiente(s)":"No tiene visitas pendientes.";
-  $("mvl").innerHTML=data.map(r=>{const dir=[r.direccion,r.barrio].filter(Boolean).join(", ");const tel=String(r.telefono||"").replace(/[^\d+]/g,"");
-    return '<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:16px">'+esc(r.numero_radicado)+'</b>'+estB(r.estado)+'</div>'
-     +kvm("Solicitante",r.remitente)+kvm("Dirección",dir||"—")+kvm("Teléfono",r.telefono)+kvm("Asignada",fFH(r.fecha_asignacion_visita)||"—")+kvm("Asunto",r.asunto)
-     +'<div class="acts" style="flex-wrap:wrap;margin-top:10px"><a class="btn sec" style="text-decoration:none;padding:12px 16px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((dir||"")+", Caucasia, Antioquia")+'">🗺️ Cómo llegar</a>'+(tel?'<a class="btn sec" style="text-decoration:none;padding:12px 16px" href="tel:'+esc(tel)+'">📞 Llamar</a>':'')+'<button class="btn" style="padding:12px 16px" onclick="regVisita(\''+esc(r.id)+'\')">📋 Registrar visita</button></div></div>'}).join("");
-}
-function regVisita(id){const r=_rad[id];if(!r)return;_gps=null;
-  modal('<h3>📋 Registrar visita — '+esc(r.numero_radicado)+'</h3><div style="font-size:13px;color:var(--muted)">'+esc(r.remitente||"")+' · '+esc([r.direccion,r.barrio].filter(Boolean).join(", "))+'</div>'
-   +'<label>Observaciones de la visita</label><textarea id="rvn" rows="4" style="width:100%" placeholder="Describa lo encontrado en el predio…"></textarea>'
-   +'<label>Fotos (toque para abrir la cámara)</label>'+FOTOS_VIS.map(f=>'<div style="margin:6px 0"><b style="font-size:13px">'+f[1]+'</b><input type="file" accept="image/*" capture="environment" id="rvf_'+f[0]+'"></div>').join("")
-   +'<div style="margin:10px 0"><button class="btn sec" id="rvg" type="button">📍 Tomar ubicación</button> <span id="rvgs" style="font-size:12px"></span></div>'
-   +'<div class="est" id="rvs"></div><div class="acts"><button class="btn" id="rvb" style="padding:12px 18px">Guardar visita</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
-  $("rvg").onclick=()=>{if(!navigator.geolocation){$("rvgs").textContent="Este equipo no permite ubicación";return}$("rvgs").textContent="Buscando…";navigator.geolocation.getCurrentPosition(p=>{_gps={lat:+p.coords.latitude.toFixed(7),lng:+p.coords.longitude.toFixed(7)};$("rvgs").textContent="✅ Ubicación guardada"},e=>{$("rvgs").textContent="No se pudo obtener la ubicación"},{enableHighAccuracy:true,timeout:15000})};
-  $("rvb").onclick=async()=>{const nota=$("rvn").value.trim();const arch=FOTOS_VIS.map(f=>[f[0],$("rvf_"+f[0]).files[0]]).filter(x=>x[1]);
-    if(!nota&&!arch.length){toast("Escriba una observación o tome al menos una foto");return}
-    const b=$("rvb");b.disabled=true;
-    try{const fotos={...(r.fotos_visita||{})};const carpeta="caudi/radicados/visitas/"+String(r.numero_radicado).replace(/[^\w-]/g,"_");
-      for(let i=0;i<arch.length;i++){$("rvs").textContent="Subiendo foto "+(i+1)+" de "+arch.length+"…";fotos[arch[i][0]]=await subirCloudinary(await reducirImg(arch[i][1]),carpeta,arch[i][0])}
-      $("rvs").textContent="Guardando…";
-      const cols={estado:"VISITA_REALIZADA",fotos_visita:fotos,fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username};
-      if(nota)cols.notas_visita=nota;if(_gps)cols.gps_visita=_gps;
-      await auditar(r,"CAMBIO_ESTADO","EN_VISITA → VISITA_REALIZADA · visita registrada por "+USER.username,cols);
-      closeModal();toast("Visita registrada",true);ir("visitas")
-    }catch(e){b.disabled=false;$("rvs").textContent="No se pudo guardar: "+e.message}};
-}
+function fechaVis(v){if(!v)return null;const s=String(v);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);if(m&&!/(Z|[+-]\d\d:?\d\d)$/.test(s))return new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);return new Date(s)}
+function urgVis(r){const fa=fechaVis(r.fecha_asignacion_visita);if(!fa||isNaN(fa))return{n:"verde",d:0,t:"Recién asignada"};const d=Math.max(0,Math.floor((Date.now()-fa.getTime())/864e5));if(d>=8)return{n:"roja",d:d,t:"Asignada hace "+d+" días · ATRASADA"};if(d>=3)return{n:"naranja",d:d,t:"Asignada hace "+d+" días"};return{n:"verde",d:d,t:d===0?"Asignada hoy":"Asignada hace "+d+" día"+(d>1?"s":"")}}
+async function vFresh(id){const d=(await get("radicados?select="+RCOLS+"&id=eq."+encodeURIComponent(id))).data[0];if(!d)throw new Error("El radicado ya no existe");return d}
+async function cargarVis(){const u=encodeURIComponent(USER.username),base="radicados?select="+RCOLS+"&visita_asignada_a=eq."+u+"&estado=eq.",ord="&order=fecha_asignacion_visita.desc.nullslast&limit=500";let off=false;
+  try{const R=await Promise.all([get(base+"EN_VISITA"+ord),get(base+"PENDIENTE_DOC"+ord)]);_VS.L={asignadas:R[0].data||[],seguimiento:R[1].data||[]};try{localStorage.setItem(VCACHE(),JSON.stringify(_VS.L))}catch(e){}}
+  catch(e){if(/Sesión expirada|credenciales/i.test(e.message))throw e;const c=localStorage.getItem(VCACHE());if(!c)throw e;_VS.L=JSON.parse(c);off=true}
+  _VS.L.asignadas.concat(_VS.L.seguimiento).forEach(r=>{_rad[r.id]=r});return off}
+async function vVisitas(){visCss();pararGps();_VS.cur=null;
+  $("main").innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">👷 Mis visitas</h2><button class="btn sec" onclick="vVisStats()">📊 Estadísticas</button></div><div id="vboff" class="est" style="display:none">📡 Sin conexión — mostrando visitas guardadas en este equipo</div><div id="vqp"></div><div class="vtabs"><button id="vt_asignadas" onclick="vTab(\'asignadas\')"></button><button id="vt_seguimiento" onclick="vTab(\'seguimiento\')"></button></div><div id="vres"></div><div id="vlist"><div class="est">Cargando…</div></div>';
+  pintaCola();const off=await cargarVis();$("vboff").style.display=off?"block":"none";pintaVis()}
+function vTab(t){_VS.tab=t;pintaVis()}
+function pintaVis(){const A=_VS.L.asignadas,S=_VS.L.seguimiento;$("vt_asignadas").textContent="⭐ NUEVAS ("+A.length+")";$("vt_seguimiento").textContent="🕒 SEGUIMIENTO ("+S.length+")";
+  ["asignadas","seguimiento"].forEach(k=>$("vt_"+k).classList.toggle("act",_VS.tab===k));const L=_VS.tab==="asignadas"?A:S;const c={roja:0,naranja:0,verde:0};L.forEach(r=>c[urgVis(r).n]++);
+  $("vres").innerHTML=L.length?'<div class="vres"><div style="background:#fee2e2;color:#991b1b">'+c.roja+' atrasadas</div><div style="background:#fef3c7;color:#92400e">'+c.naranja+' por vencer</div><div style="background:#dcfce7;color:#166534">'+c.verde+' al día</div></div>':"";
+  $("vlist").innerHTML=L.length?L.map(tarjVis).join(""):'<div class="est">'+(_VS.tab==="asignadas"?"No tiene visitas nuevas.":"No tiene visitas en seguimiento.")+'</div>'}
+function tarjVis(r){const u=urgVis(r),x=r.extra||{},dir=[r.direccion,r.barrio].filter(Boolean).join(", ");
+  return '<div class="card vcard '+u.n+'" onclick="abrirVisita(\''+esc(r.id)+'\')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:16px">'+esc(r.numero_radicado)+'</b><span style="font-size:12px;font-weight:700">'+esc(u.t)+'</span></div>'+kvm("Solicitante",r.remitente)+kvm("Dirección",dir)+kvm("Asunto",r.asunto)+(r.estado==="PENDIENTE_DOC"?kvm("Seguimiento",x.notas_visita):"")+'</div>'}
+function abrirVisita(id){const r=_rad[id];if(!r)return;_VS.cur=r;_VS.ph={};_VS.gps=null;pararGps();const x=r.extra||{},dir=[r.direccion,r.barrio].filter(Boolean).join(", "),tel=s=>String(s||"").replace(/[^\d+]/g,""),ints=Array.isArray(x.intentos_contacto)?x.intentos_contacto:[];
+  const lb='style="text-decoration:none;margin:4px 6px 4px 0;padding:12px 16px"';
+  $("main").innerHTML='<div style="display:flex;align-items:center;gap:10px"><button class="btn sec" onclick="vVisitas()">‹ Volver</button><div><div style="font-size:12px;color:var(--muted)">Radicado</div><b style="font-size:18px">'+esc(r.numero_radicado)+'</b></div><button class="btn sec" style="margin-left:auto" title="Usuario rechaza" onclick="vRechaza()">🚫 Rechaza</button></div>'
+   +(r.estado==="PENDIENTE_DOC"?'<div class="est" style="background:#fef3c7;color:#92400e"><b>Visita en seguimiento.</b> '+esc(x.notas_visita||"")+'</div>':"")
+   +'<div class="card">'+kvm("Solicitante",r.remitente)+kvm("Cédula",r.cedula)+kvm("Asunto",r.asunto)+kvm("Dirección",dir)
+   +(tel(r.telefono)?'<a class="btn sec" '+lb+' href="tel:'+esc(tel(r.telefono))+'">📞 Llamar '+esc(r.telefono)+'</a>':"")+(tel(r.telefono2)?'<a class="btn sec" '+lb+' href="tel:'+esc(tel(r.telefono2))+'">📞 Llamar '+esc(r.telefono2)+'</a>':"")
+   +'<a class="btn sec" '+lb+' target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((dir||"")+", Caucasia, Antioquia")+'">🗺️ Cómo llegar</a>'
+   +'<div style="margin-top:8px"><span id="vgps" class="vgps" style="background:#fef3c7;color:#92400e">📡 Buscando GPS…</span> '+(ints.length?'<span class="vgps" style="background:#fee2e2;color:#991b1b">'+ints.length+'/3 intentos</span>':"")+'</div></div>'
+   +'<h3>📷 Evidencias fotográficas</h3><div class="vgrid" id="vgrid"></div><div id="vpp" style="font-size:12px;color:var(--muted);margin:6px 0"></div>'
+   +'<label>Recibe la visita (quién atendió)</label><input id="vd_rec" value="'+esc(x.visita_recibida_por&&x.visita_recibida_por!=="Pendiente"?x.visita_recibida_por:"")+'">'
+   +'<label>Observaciones</label><textarea id="vd_obs" rows="3" style="width:100%" placeholder="Ej: Faltan documentos, predio cerrado..."></textarea>'
+   +'<div class="acts" style="flex-wrap:wrap;margin-top:12px"><button class="btn sec" style="padding:14px 18px" onclick="vGuardar(true)">🕒 PENDIENTE</button><button class="btn" style="padding:14px 18px" onclick="vGuardar(false)">✅ FINALIZAR VISITA</button></div>'
+   +'<button class="btn sec" style="width:100%;margin-top:8px;padding:14px;background:#fee2e2;color:#991b1b" onclick="vNoContacto()">🙍 NO SE PUDO CONTACTAR</button>';
+  pintaFotos();iniciarGps()}
+function pintaFotos(){const prev=_VS.cur.fotos_visita||{};let n=0;
+  $("vgrid").innerHTML=FOTOS_VIS.map(f=>{const p=_VS.ph[f[0]],u=p?p.url:prev[f[0]];if(u)n++;
+    return '<button class="vph'+(u?' ok':'')+'" onclick="vFoto(\''+f[0]+'\')">'+(u?'<img src="'+esc(u)+'" alt=""><span style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px">'+f[2]+(p?' ✓':' (subida)')+'</span>':'<span style="font-size:26px">'+f[1]+'</span><span>'+f[2]+(f[0]==="fachada"?" *":"")+'</span>')+'</button>'}).join("");
+  $("vpp").textContent=n+" de "+FOTOS_VIS.length+" fotos · * la fachada es obligatoria"}
+function vFoto(t){const p=_VS.ph[t],u=p?p.url:(_VS.cur.fotos_visita||{})[t];if(!u)return vTomar(t);
+  modal('<h3>'+esc(t.toUpperCase())+'</h3><img src="'+esc(u)+'" style="width:100%;border-radius:10px"><div class="acts" style="margin-top:10px"><button class="btn" onclick="closeModal();vTomar(\''+t+'\')">📷 Retomar</button>'+(p?'<button class="btn sec" onclick="vQuitar(\''+t+'\')">🗑️ Quitar</button>':"")+'<button class="btn sec" onclick="closeModal()">Cerrar</button></div>')}
+function vTomar(t){const i=document.createElement("input");i.type="file";i.accept="image/*";if(t!=="anexo")i.capture="environment";i.onchange=async()=>{const f=i.files[0];if(!f)return;const b=await reducirImg(f);if(_VS.ph[t])URL.revokeObjectURL(_VS.ph[t].url);_VS.ph[t]={blob:b,url:URL.createObjectURL(b),kb:Math.round(b.size/1024)};pintaFotos()};i.click()}
+function vQuitar(t){if(_VS.ph[t]){URL.revokeObjectURL(_VS.ph[t].url);delete _VS.ph[t]}closeModal();pintaFotos()}
+function gpsPill(t,ok){const e=document.getElementById("vgps");if(!e)return;e.textContent=t;e.style.background=ok?"#dcfce7":"#fee2e2";e.style.color=ok?"#166534":"#991b1b"}
+function iniciarGps(){if(!navigator.geolocation){gpsPill("⚠️ GPS no disponible en este equipo",false);return}
+  _VS.wid=navigator.geolocation.watchPosition(p=>{const a=p.coords.accuracy;if(!_VS.gps||a<=_VS.gps.acc+5){_VS.gps={lat:+p.coords.latitude.toFixed(7),lng:+p.coords.longitude.toFixed(7),acc:Math.round(a)};gpsPill("✅ GPS "+_VS.gps.lat.toFixed(5)+", "+_VS.gps.lng.toFixed(5)+" (±"+_VS.gps.acc+" m)",true)}},()=>gpsPill("⚠️ GPS no disponible — active la ubicación",false),{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}
+function pararGps(){if(_VS.wid!=null){try{navigator.geolocation.clearWatch(_VS.wid)}catch(e){}_VS.wid=null}}
+function vGuardar(parcial){const r=_VS.cur,prev=r.fotos_visita||{};
+  if(!_VS.ph.fachada&&!prev.fachada)return toast("⚠️ La foto de la FACHADA es obligatoria");
+  const rec=$("vd_rec").value.trim(),obs=$("vd_obs").value.trim();
+  if(!parcial&&!rec)return toast("⚠️ Indique quién recibe la visita");
+  if(parcial&&!obs)return toast("⚠️ Para dejar pendiente, escriba una observación");
+  const seguir=()=>{const n=Object.keys(_VS.ph).length,kb=Object.values(_VS.ph).reduce((s,p)=>s+p.kb,0);
+    modal('<h3>'+(parcial?"🕒 Dejar pendiente":"✅ Finalizar visita")+'</h3>'+kvm("Radicado",r.numero_radicado)+kvm("Fotos nuevas",n+" ("+kb+" KB)")+kvm("GPS",_VS.gps?_VS.gps.lat.toFixed(5)+", "+_VS.gps.lng.toFixed(5):"No disponible")+kvm("Recibe",rec||"Pendiente")+kvm("Observaciones",obs)+'<div class="est" id="vcs"></div><div class="acts"><button class="btn" id="vcb">'+(parcial?"Sí, dejar pendiente":"Sí, finalizar")+'</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+    $("vcb").onclick=()=>vEnviar(parcial,rec,obs)};
+  if(!parcial&&!_VS.gps){modal('<h3>📍 Sin ubicación GPS</h3><p>No se pudo capturar la ubicación GPS de esta visita. El GPS es la prueba de que estuvo en el predio.</p><p>¿Desea finalizar de todos modos?</p><div class="acts"><button class="btn" id="vgo">Finalizar sin GPS</button><button class="btn sec" onclick="closeModal()">Volver</button></div>');$("vgo").onclick=seguir;return}
+  seguir()}
+async function vEnviar(parcial,rec,obs){const r=_VS.cur,b=$("vcb");b.disabled=true;
+  const cols={estado:parcial?"PENDIENTE_DOC":"VISITA_REALIZADA",gps_visita:_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((r.extra||{}).gps_visita||null),fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username,notas_visita:(parcial?"PENDIENTE: ":"")+obs,visita_recibida_por:rec||"Pendiente"};
+  const item={rid:r.id,num:r.numero_radicado,parcial:parcial,cols:cols,user:USER.username,fotos:Object.keys(_VS.ph).map(t=>({t:t,blob:_VS.ph[t].blob}))};
+  try{if(!navigator.onLine)throw new Error("offline");await vSubirItem(item,m=>{$("vcs").textContent=m});pararGps();closeModal();toast(parcial?"Guardada como pendiente":"Visita finalizada",true);vVisitas()}
+  catch(e){if(e.message==="offline"||/failed to fetch|network|load failed/i.test(e.message)){await qAdd(item);pararGps();closeModal();toast("📡 Sin conexión — visita guardada en este equipo. Se subirá al volver internet.");vVisitas()}
+    else{b.disabled=false;$("vcs").textContent="No se pudo guardar: "+e.message}}}
+async function vSubirItem(item,prog){const cur=await vFresh(item.rid),fotos={...(cur.fotos_visita||{})},carpeta="caudi/radicados/visitas/"+String(item.num).replace(/[^\w-]/g,"_");
+  for(let i=0;i<item.fotos.length;i++){if(prog)prog("Subiendo foto "+(i+1)+" de "+item.fotos.length+"…");fotos[item.fotos[i].t]=await subirCloudinary(item.fotos[i].blob,carpeta,item.fotos[i].t)}
+  if(prog)prog("Guardando…");const nuevo=item.cols.estado;
+  await auditar(cur,"CAMBIO_ESTADO",cur.estado+" → "+nuevo+" · visita registrada por "+item.user,{...item.cols,fotos_visita:fotos})}
+function vWa(r){let t=String(r.telefono||"").replace(/[^0-9]/g,"");if(!t)return"";if(t.length===10&&t[0]==="3")t="57"+t;
+  return "https://wa.me/"+t+"?text="+encodeURIComponent("Buen día "+(r.remitente||"ciudadano(a)")+". La Alcaldía de Caucasia intentó realizar la visita a su predio (radicado "+r.numero_radicado+") pero NO fue posible contactarlo(a). Por favor comuníquese al (604) 814-9140 Ext. 118 para reprogramar su visita. Gracias.")}
+function vNoContacto(){const r=_VS.cur,x=r.extra||{},prev=Array.isArray(x.intentos_contacto)?x.intentos_contacto:[],n=prev.length+1,ult=n>=3,tel=String(r.telefono||"").trim();
+  modal('<h3>🙍 No se pudo contactar</h3>'+kvm("Radicado",r.numero_radicado)+'<p>'+(ult?'⚠️ Este es el intento '+n+'/3. La visita se marcará como INCOMPLETA y saldrá de su lista de pendientes.':'Se registrará el intento '+n+'/3.'+(tel?' Después podrá avisar al ciudadano por WhatsApp.':''))+'</p><div class="est" id="vcs"></div><div class="acts"><button class="btn" id="vcb">Sí, no se pudo contactar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+  $("vcb").onclick=async()=>{$("vcb").disabled=true;try{const cur=await vFresh(r.id),pr=Array.isArray((cur.extra||{}).intentos_contacto)?cur.extra.intentos_contacto:[];
+    const gps=_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((cur.extra||{}).gps_visita||null),ints=pr.concat([{fecha:new Date().toISOString(),tecnico:USER.name||USER.username,gps:gps}]),u3=ints.length>=3,nuevo=u3?"INCOMPLETO":"EN_VISITA";
+    await auditar(cur,cur.estado!==nuevo?"CAMBIO_ESTADO":"VISITA_NO_CONTACTADA",cur.estado!==nuevo?cur.estado+" → "+nuevo+" · no contactado tras 3 intentos":"No contactado (intento "+ints.length+"/3)",{estado:nuevo,estado_visita:"No contactado",gps_visita:gps,fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username,intentos_contacto:ints,notas_visita:u3?"NO CONTACTADO tras 3 intentos. Visita marcada como incompleta.":"NO CONTACTADO (intento "+ints.length+"/3): no fue posible realizar la visita."});
+    pararGps();const wa=vWa(r);
+    modal('<h3>'+(u3?"Marcada como INCOMPLETA":"Intento "+ints.length+"/3 registrado")+'</h3>'+(wa?'<a class="btn" style="text-decoration:none;display:block;text-align:center;margin:8px 0;padding:14px" target="_blank" rel="noopener" href="'+esc(wa)+'">💬 Avisar al ciudadano por WhatsApp</a>':'<p>Sin teléfono registrado — avise manualmente.</p>')+'<div class="acts"><button class="btn sec" onclick="closeModal();vVisitas()">Listo</button></div>')
+  }catch(e){$("vcb").disabled=false;$("vcs").textContent="Error: "+e.message}}}
+function vRechaza(){const r=_VS.cur;modal('<h3>🚫 Usuario rechaza la visita</h3><label>Motivo (obligatorio)</label><textarea id="vrm" rows="3" style="width:100%"></textarea><div class="est" id="vcs"></div><div class="acts"><button class="btn" id="vcb">Cancelar el caso</button><button class="btn sec" onclick="closeModal()">Volver</button></div>');
+  $("vcb").onclick=async()=>{const m=$("vrm").value.trim();if(!m){$("vcs").textContent="Escriba el motivo";return}$("vcb").disabled=true;
+    try{const cur=await vFresh(r.id);await auditar(cur,"CAMBIO_ESTADO",cur.estado+" → CANCELADO_USUARIO · "+m,{estado:"CANCELADO_USUARIO",notas_visita:"CANCELADO. Motivo: "+m,fecha_cierre:new Date().toISOString(),tecnico_responsable:USER.name||USER.username});pararGps();closeModal();toast("Caso cancelado");vVisitas()}
+    catch(e){$("vcb").disabled=false;$("vcs").textContent="Error: "+e.message}}}
+async function vVisStats(){visCss();pararGps();
+  $("main").innerHTML='<div style="display:flex;align-items:center;gap:10px"><button class="btn sec" onclick="vVisitas()">‹ Volver</button><h2 style="margin:0">📊 Mis estadísticas</h2></div><div id="vsb" class="est">Calculando…</div>';
+  const u=encodeURIComponent(USER.username),q=e=>get("radicados?select="+RCOLS+"&visita_asignada_a=eq."+u+"&estado=eq."+e+"&limit=5000");
+  const R=await Promise.all(["VISITA_REALIZADA","EN_ELABORACION","PENDIENTE_FIRMA","RESUELTO","ENTREGADO","EN_VISITA","PENDIENTE_DOC"].map(q));
+  const hechas=[].concat(...R.slice(0,5).map(x=>x.data||[])),pend=[].concat(...R.slice(5).map(x=>x.data||[]));
+  const now=new Date(),h0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),dow=(h0.getDay()+6)%7,s0=new Date(h0.getTime()-dow*864e5),m0=new Date(now.getFullYear(),now.getMonth(),1);let cH=0,cS=0,cM=0;const dias=new Set();
+  hechas.forEach(r=>{const f=fechaVis((r.extra||{}).fecha_visita_real);if(!f||isNaN(f))return;if(f>=h0)cH++;if(f>=s0)cS++;if(f>=m0){cM++;dias.add(f.getDate())}});
+  const tot=hechas.length+pend.length,tasa=tot?Math.round(hechas.length/tot*100):0,prom=dias.size?(cM/dias.size).toFixed(1):"0";
+  const cel=(n,l)=>'<div><b>'+n+'</b>'+l+'</div>';
+  $("vsb").className="";$("vsb").innerHTML='<div class="vst">'+cel(cH,"Hoy")+cel(cS,"Esta semana")+cel(cM,"Este mes")+cel(prom,"Promedio por día (mes)")+cel(hechas.length,"Visitas realizadas")+cel(pend.length,"Pendientes")+cel(tasa+"%","Tasa de completadas")+'</div>'}
+function qDb(){return new Promise((res,rej)=>{const o=indexedDB.open("caudi_vis",1);o.onupgradeneeded=()=>o.result.createObjectStore("q",{keyPath:"k",autoIncrement:true});o.onsuccess=()=>res(o.result);o.onerror=()=>rej(o.error)})}
+async function qTx(m,fn){const db=await qDb();return new Promise((res,rej)=>{const t=db.transaction("q",m),r=fn(t.objectStore("q"));t.oncomplete=()=>res(r.result);t.onerror=()=>rej(t.error)})}
+const qAdd=it=>qTx("readwrite",s=>s.add(it)),qAll=()=>qTx("readonly",s=>s.getAll()),qDel=k=>qTx("readwrite",s=>s.delete(k));
+async function pintaCola(){const el=document.getElementById("vqp");if(!el)return;let n=0;try{n=(await qAll()).filter(i=>i.user===USER.username).length}catch(e){}
+  el.innerHTML=n?'<div class="est" style="background:#ede9fe;color:#5b21b6;display:flex;align-items:center;gap:8px">☁️ '+n+' visita(s) pendientes de subir <button class="btn" style="margin-left:auto;padding:6px 14px" onclick="vSync()">SUBIR</button></div>':""}
+let _syncing=false;
+async function vSync(){if(_syncing)return;_syncing=true;let ok=0;try{const all=(await qAll()).filter(i=>i.user===USER.username);for(const it of all){try{await vSubirItem(it);await qDel(it.k);ok++}catch(e){}}}catch(e){}finally{_syncing=false}
+  if(ok)toast(ok+" visita(s) subida(s)",true);if(window._modAct==="visitas"&&!_VS.cur)vVisitas()}
+window.addEventListener("online",()=>{if(typeof USER!=="undefined"&&USER&&perms.es_visitador)vSync()});
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
