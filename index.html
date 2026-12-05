@@ -585,6 +585,16 @@ document.addEventListener('click',function(e){if(innerWidth>760)return;const tr=
 let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(function(){fixNav();etiquetarTablas();resumirTablas()},120)}).observe(document.body,{childList:true,subtree:true});fixNav()}
 if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
 })();
+(function(){
+const st=document.createElement('style');st.id='ux3';st.textContent='.vchips,.vhint{display:none}@media(max-width:760px){.vchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}.vchips::-webkit-scrollbar{display:none}.vchips button{flex:0 0 auto;border:1px solid #334155;background:#1e293b;color:#e2e8f0;border-radius:999px;padding:7px 12px;font-size:12.5px;white-space:nowrap}.vchips button.on{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}.vhint{display:block;text-align:center;color:#94a3b8;font-size:13.5px;padding:26px 14px}}';document.head.appendChild(st);
+const CH=[['','Todos'],['PENDIENTE','Pendientes'],['INCOMPLETO','Incompletos'],['EN_VISITA','En visita'],['VISITA_REALIZADA','Visita realizada'],['PENDIENTE_FIRMA','Pend. firma'],['RESUELTO','Resueltos']];
+window.vChip=function(k){const s=document.getElementById('ve');if(!s)return;s.value=k;if(window._vGo)window._vGo();marca()};
+function marca(){const s=document.getElementById('ve');document.querySelectorAll('.vchips button').forEach(function(b){b.classList.toggle('on',s&&b.dataset.k===s.value)})}
+function tick(){const s=document.getElementById('ve'),m=document.getElementById('main');if(s&&!document.getElementById('vchips')){const c=s.closest('.card');if(c)c.insertAdjacentHTML('afterend','<div class="vchips" id="vchips">'+CH.map(function(x){return '<button data-k="'+x[0]+'" onclick="vChip(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>');marca()}
+if(m){const h=m.querySelector('h2');const hint=m.querySelector('.vhint');if(h&&/Consulta de certificados/.test(h.textContent)){if(!hint&&m.children.length<=2)m.insertAdjacentHTML('beforeend','<div class="vhint">🔎 Escribe una cédula, número de radicado o consecutivo y toca «Consultar».</div>');else if(hint&&m.children.length>3)hint.remove()}}}
+let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(tick,150)}).observe(document.body,{childList:true,subtree:true})}
+if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
