@@ -595,6 +595,12 @@ if(m){const h=m.querySelector('h2');const hint=m.querySelector('.vhint');if(h&&/
 let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(tick,150)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
 })();
+(function(){
+const st=document.createElement('style');st.id='ux4';st.textContent='.ecol{display:none!important}@media(min-width:761px){.tablewrap{max-height:calc(100vh - 200px)}.tablewrap tbody tr:nth-child(even) td{background:rgba(255,255,255,.025)}.tablewrap tbody tr:hover td{background:rgba(59,130,246,.13)}}';document.head.appendChild(st);
+function cols(){document.querySelectorAll('.tablewrap table').forEach(function(t){const tb=t.querySelector('tbody');if(!tb)return;const rows=[...tb.rows];const hr=t.querySelector('thead tr');if(!hr||rows.length<3||hr.children.length<6)return;t.querySelectorAll('.ecol').forEach(function(x){x.classList.remove('ecol')});const n=hr.children.length;for(let i=0;i<n;i++){let all=true;for(let r=0;r<rows.length;r++){const c=rows[r].children[i];if(c&&!c.classList.contains('vac')){all=false;break}}if(all){[...t.rows].forEach(function(r){const c=r.children[i];if(c)c.classList.add('ecol')})}}})}
+let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(cols,300)}).observe(document.body,{childList:true,subtree:true})}
+if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
