@@ -618,6 +618,27 @@ mk(0,2,1);mk(3,4,0);mk(5,5,0);mk(6,10,1);mk(11,13,0);mk(14,15,0);mk(16,16,1);mk(
 let tm=null;function go(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(emitGrid,120)}).observe(document.body,{childList:true,subtree:true});emitGrid()}
 if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
 })();
+(function(){
+const s=document.createElement('style');s.id='ux7';s.textContent='.tablewrap tbody{counter-reset:rn}.tablewrap tbody tr{counter-increment:rn}.rsel{width:16px;height:16px;margin-right:6px;vertical-align:middle;cursor:pointer}'
++'#rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:60;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5);color:#e2e8f0}'
++'@media(min-width:761px){.tablewrap tbody td:first-child::before{content:counter(rn);display:inline-block;min-width:30px;margin-right:6px;color:#64748b;font-size:11px;font-weight:600;text-align:right}.tablewrap thead th:first-child::before{content:"#";display:inline-block;min-width:30px;margin-right:6px;color:#64748b;text-align:right}}'
++'@media(max-width:760px){.tablewrap tbody tr{position:relative}.tablewrap tbody tr::before{content:"#" counter(rn);flex:1 1 100%;font-size:11px;font-weight:700;color:#64748b;margin-bottom:2px}.tablewrap td .rsel{position:absolute;top:8px;right:10px;width:22px;height:22px;margin:0}#rbar{bottom:72px;width:calc(100% - 20px);justify-content:space-between;padding:8px 10px}}';
+document.head.appendChild(s);
+window.refrescar=function(){if(window._modAct==='ventanilla'&&window._vGo){const w=document.querySelector('.tablewrap');const st=w?w.scrollTop:0;const sy=window.scrollY;Promise.resolve(window._vGo()).then(function(){setTimeout(function(){const n=document.querySelector('.tablewrap');if(n)n.scrollTop=st;window.scrollTo(0,sy)},60)})}else ir(window._modAct||'inicio')};
+function idOf(tr){const b=tr.querySelector('button[onclick*="verRad("]');if(!b)return null;const m=/verRad\('([^']+)'\)/.exec(b.getAttribute('onclick'));return m&&m[1]}
+function sel(){return [...document.querySelectorAll('#vr .rsel[data-id]:checked')].map(function(x){return x.dataset.id})}
+function bar(){let b=document.getElementById('rbar');const n=sel().length;if(!n){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='rbar';document.body.appendChild(b)}b.innerHTML='<b>'+n+' seleccionada'+(n>1?'s':'')+'</b><button class="btn" onclick="asignarMulti()">👷 Asignar visitador</button><button class="btn sec" onclick="selLimpiar()">Limpiar</button>'}
+function decorate(){if(window._modAct!=='ventanilla'||!perms||!perms.acc_asignar){bar();return}const t=document.querySelector('#vr table');if(!t){bar();return}t.querySelectorAll('tbody tr').forEach(function(tr){if(tr.dataset.sl)return;tr.dataset.sl='1';const id=idOf(tr),td=tr.children[0];if(!id||!td)return;const c=document.createElement('input');c.type='checkbox';c.className='rsel';c.dataset.id=id;c.addEventListener('dblclick',function(e){e.stopPropagation()});td.insertBefore(c,td.firstChild)});const th=t.querySelector('thead th');if(th&&!th.querySelector('#rselall')){const a=document.createElement('input');a.type='checkbox';a.id='rselall';a.className='rsel';a.title='Seleccionar todas las visibles';th.insertBefore(a,th.firstChild)}bar()}
+document.addEventListener('change',function(e){const x=e.target;if(!x.classList||!x.classList.contains('rsel'))return;if(x.id==='rselall'){document.querySelectorAll('#vr tbody tr').forEach(function(tr){if(tr.offsetParent===null)return;const c=tr.querySelector('.rsel[data-id]');if(c)c.checked=x.checked})}bar()});
+window.selLimpiar=function(){document.querySelectorAll('.rsel').forEach(function(c){c.checked=false});bar()};
+window.asignarMulti=async function(){const ids=sel();if(!ids.length)return;try{const us=(await listarUsuarios()).filter(function(u){return u.permisos&&(u.permisos.es_visitador===true||u.permisos.es_visitador==='true')});if(!us.length){toast('No hay visitadores. Marque «Es visitador» a un usuario en Ajustes.');return}
+const rs=ids.map(function(id){return _rad[id]}).filter(Boolean);const skip=rs.filter(function(r){return r.estado==='RESUELTO'||r.estado==='CANCELADO_USUARIO'});const go=rs.filter(function(r){return skip.indexOf(r)<0});if(!go.length){toast('Los radicados seleccionados ya están resueltos o cancelados.');return}
+let last=null;try{last=localStorage.getItem('caudi_lastvis')}catch(e){}
+modal('<h3>👷 Asignar visita a '+go.length+' radicado'+(go.length>1?'s':'')+'</h3>'+(skip.length?'<div class="est">Se omiten '+skip.length+' resuelto(s) o cancelado(s).</div>':'')+'<label>Visitador</label><select id="avm">'+us.map(function(u){return '<option value="'+esc(u.username)+'"'+(u.username===last?' selected':'')+'>'+esc(u.name||u.username)+' ('+esc(u.username)+')</option>'}).join('')+'</select><div class="est" id="avp"></div><div class="acts"><button class="btn" id="avmb">Asignar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+$('avmb').onclick=async function(){const v=$('avm').value;this.disabled=true;try{localStorage.setItem('caudi_lastvis',v)}catch(e){}let ok=0,bad=0;for(const r of go){$('avp').textContent='Asignando '+(ok+bad+1)+' de '+go.length+'…';try{await auditar(r,'VISITA_ASIGNADA','Asignada a '+v,{estado:'EN_VISITA',visita_asignada_a:v,fecha_asignacion_visita:ahora()});ok++}catch(e){bad++}}closeModal();toast('✅ '+ok+' asignada(s) a '+v+(bad?' · '+bad+' con error':''),!bad);refrescar()}}catch(e){toast(e.message)}};
+let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(decorate,150)}).observe(document.body,{childList:true,subtree:true})}
+if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
@@ -825,17 +846,17 @@ async function asignarVis(id){
     modal('<h3>👷 Asignar visita — '+esc(r.numero_radicado)+'</h3><label>Visitador</label><select id="av">'+us.map(u=>'<option value="'+esc(u.username)+'">'+esc(u.name||u.username)+' ('+esc(u.username)+')</option>').join("")+'</select><div class="acts"><button class="btn" id="avb">Asignar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
     $("avb").onclick=async()=>{const v=$("av").value;try{
       await auditar(r,"VISITA_ASIGNADA","Asignada a "+v,{estado:"EN_VISITA",visita_asignada_a:v,fecha_asignacion_visita:ahora()});
-      closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo guardar: "+e.message)}};
+      closeModal();refrescar()}catch(e){alert("No se pudo guardar: "+e.message)}};
   }catch(e){alert(e.message)}
 }
 function cambiarEstado(id){
   const r=_rad[id];
   modal('<h3>🔄 Cambiar estado — '+esc(r.numero_radicado)+'</h3><label>Nuevo estado</label><select id="ce2">'+Object.keys(ESTADOS).map(k=>'<option value="'+k+'"'+(k===r.estado?" selected":"")+'>'+ESTADOS[k][0]+'</option>').join("")+'</select><label>Motivo (opcional)</label><input id="cm"><div class="acts"><button class="btn" id="ceb">Guardar</button><button class="btn sec" onclick="verRad(\''+esc(id)+'\')">Volver</button></div>');
-  $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo guardar: "+e.message)}};
+  $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();refrescar()}catch(e){alert("No se pudo guardar: "+e.message)}};
 }
 async function borrarRad(id){
   const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nPasará a la Papelera y podrá restaurarse."))return;
-  try{await escribir("radicados","delete",id);closeModal();ir(window._modAct||"inicio")}catch(e){alert("No se pudo eliminar: "+e.message)}
+  try{await escribir("radicados","delete",id);closeModal();refrescar()}catch(e){alert("No se pudo eliminar: "+e.message)}
 }
 function nuevoRad(){
   const hoy=hoyL(),F=(i,l,x)=>'<label>'+l+'</label><input id="'+i+'" '+(x||"")+'>';
@@ -853,7 +874,7 @@ function nuevoRad(){
       let pdfE="";const nf0=$("npdf").files[0];
       if(nf0){$("nb").textContent="Subiendo PDF…";pdfE=await subirCloudinary(nf0,"caudi/radicados/entradas/"+sanId(rad),"entrada")}
       await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),barrio:$("nba").value.trim(),estado:"PENDIENTE",pdf_entrada:pdfE,pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
-      closeModal();ir(window._modAct||"inicio");
+      closeModal();refrescar();
     }catch(e){$("nerr").textContent="No se pudo guardar: "+e.message;$("nb").disabled=false;$("nb").textContent="Guardar radicado"}
   };
 }
@@ -1364,7 +1385,7 @@ function subirPdfRad(id,tipo){
       const url=await subirCloudinary(f,"caudi/radicados/"+(ent?"entradas":"respuestas")+"/"+id,ent?"entrada":"respuesta");
       if(ent)await auditar(r,"PDF_ENTRADA","Documento de entrada cargado (web)",{pdf_entrada:url});
       else{const nota=($("spn").value||"").trim();await auditar(r,"RESPUESTA_CARGADA","Respuesta cargada y radicado resuelto (web)"+(nota?" · "+nota:""),{pdf_respuesta:url,estado:"RESUELTO",respondido_por:USER.username})}
-      try{await borrarCld([ent?r.pdf_entrada:r.pdf_respuesta].filter(u=>u&&u!==url))}catch(e){}closeModal();ir(window._modAct||"inicio");
+      try{await borrarCld([ent?r.pdf_entrada:r.pdf_respuesta].filter(u=>u&&u!==url))}catch(e){}closeModal();refrescar();
     }catch(e){$("sperr").textContent="No se pudo guardar: "+e.message;$("spb").disabled=false;$("spb").textContent="Subir y guardar"}
   };
 }
@@ -1380,7 +1401,7 @@ function editarRad(id){
     const cambios=Object.keys(nuevo).filter(k=>String(nuevo[k]||"")!==String(r[k]||""));
     if(!cambios.length){closeModal();return}
     $("eb2").disabled=true;$("eb2").textContent="Guardando…";
-    try{await auditar(r,"EDITADO","Campos: "+cambios.join(", ")+" (web)",nuevo);closeModal();ir(window._modAct||"inicio")}
+    try{await auditar(r,"EDITADO","Campos: "+cambios.join(", ")+" (web)",nuevo);closeModal();refrescar()}
     catch(e){$("eerr").textContent="No se pudo guardar: "+e.message;$("eb2").disabled=false;$("eb2").textContent="Guardar cambios"}
   };
 }
