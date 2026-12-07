@@ -702,6 +702,9 @@ function put(){if(window._modAct!=='informes'||document.getElementById('rvd'))re
 let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(put,200)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 })();
+(function(){
+window.alert=function(m){const s=String(m==null?'':m);const bad=/no se pudo|error|debe|falta|no hay|inv[aá]lid|incorrect|no tiene|fall/i.test(s);try{toast(s,!bad)}catch(e){console.log(s)}};
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
