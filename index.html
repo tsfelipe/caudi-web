@@ -1660,6 +1660,8 @@ async function vInicio(m){
   if(perms.mod_secretaria){
     T.push({l:"Vencidos",c:"#dc2626",f:()=>cntR(AB+"&fecha_vencimiento=lt."+hoy),go:()=>{window._vencRango="0";ir("vencimientos")}});
     T.push({l:"Vencen en 3 días",c:"#d97706",f:()=>cntR(AB+"&fecha_vencimiento=gte."+hoy+"&fecha_vencimiento=lte."+l3),go:()=>{window._vencRango="3";ir("vencimientos")}});
+    T.push({l:"Sin asignar visita",c:"#dc2626",f:()=>cntR("estado=eq.PENDIENTE"),go:()=>{window._ventFiltro="PENDIENTE";ir("ventanilla")}});
+    T.push({l:"En visita",c:"#d97706",f:()=>cntR("estado=eq.EN_VISITA"),go:()=>{window._ventFiltro="EN_VISITA";ir("ventanilla")}});
     T.push({l:"Listos para certificado",c:"#7c3aed",f:()=>cntR("estado=eq.VISITA_REALIZADA"),go:()=>{window._ventFiltro="VISITA_REALIZADA";ir("ventanilla")}});
     T.push({l:"Pendientes de firma",c:"#0f766e",f:()=>cntR("estado=eq.PENDIENTE_FIRMA"),go:()=>{window._ventFiltro="PENDIENTE_FIRMA";ir("ventanilla")}});
   }
