@@ -653,6 +653,35 @@ $('avmb').onclick=async function(){const v=$('avm').value;this.disabled=true;try
 let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(decorate,150)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 })();
+(function(){
+const s=document.createElement('style');s.id='ux8';s.textContent='.esel{width:16px;height:16px;margin-right:6px;vertical-align:middle;cursor:pointer}'
++'#ebar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:60;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw;box-shadow:0 6px 24px rgba(0,0,0,.5);color:#e2e8f0}'
++'@media(max-width:760px){.tablewrap td .esel{position:absolute;top:8px;right:10px;width:22px;height:22px;margin:0}#ebar{bottom:72px;width:calc(100% - 20px);padding:8px 10px}}';
+document.head.appendChild(s);
+function idOf(tr){const b=tr.querySelector('button[onclick*="entregar("],button[onclick*="revertir("]');if(!b)return null;const m=/(entregar|revertir)\('([^']+)'\)/.exec(b.getAttribute('onclick'));return m&&{id:m[2],done:m[1]==='revertir'}}
+function sel(){return [...document.querySelectorAll('#er .esel[data-id]:checked')].map(function(x){return{id:x.dataset.id,done:x.dataset.done==='1'}})}
+function bar(){let b=document.getElementById('ebar');const ss=sel();if(!ss.length){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='ebar';document.body.appendChild(b)}
+const p=ss.filter(function(x){return!x.done}).length,d=ss.length-p;let h='<b>'+ss.length+' seleccionado'+(ss.length>1?'s':'')+'</b>';
+if(p)h+='<button class="btn" style="background:#059669" onclick="entregaMulti()">📦 Marcar entregados ('+p+')</button>';
+if(d)h+='<button class="btn sec" onclick="revertMulti()">↩ Revertir ('+d+')</button>';
+h+='<button class="btn sec" onclick="eSelLimpiar()">Limpiar</button>';b.innerHTML=h}
+function decorate(){if(window._modAct!=='entrega'||!perms||!perms.acc_entrega){const b=document.getElementById('ebar');if(b)b.remove();return}
+if(window._entGo&&!window._entGo._w){const o=window._entGo;const f=function(){const w=document.querySelector('#er .tablewrap');const st=w?w.scrollTop:0,sy=window.scrollY;return Promise.resolve(o()).then(function(){setTimeout(function(){const n=document.querySelector('#er .tablewrap');if(n)n.scrollTop=st;window.scrollTo(0,sy)},80)})};f._w=1;window._entGo=f}
+const t=document.querySelector('#er table');if(!t){bar();return}
+t.querySelectorAll('tbody tr').forEach(function(tr){if(tr.dataset.es)return;tr.dataset.es='1';const o=idOf(tr),td=tr.children[0];if(!o||!td)return;const c=document.createElement('input');c.type='checkbox';c.className='esel';c.dataset.id=o.id;c.dataset.done=o.done?'1':'0';td.insertBefore(c,td.firstChild)});
+const th=t.querySelector('thead th');if(th&&!th.querySelector('#eselall')){const a=document.createElement('input');a.type='checkbox';a.id='eselall';a.className='esel';a.title='Seleccionar todos los visibles';th.insertBefore(a,th.firstChild)}bar()}
+document.addEventListener('change',function(e){const x=e.target;if(!x.classList||!x.classList.contains('esel'))return;if(x.id==='eselall'){const t=x.closest('table');if(t)t.querySelectorAll('tbody tr').forEach(function(tr){if(tr.offsetParent===null)return;const c=tr.querySelector('.esel[data-id]');if(c)c.checked=x.checked})}bar()});
+window.eSelLimpiar=function(){document.querySelectorAll('.esel').forEach(function(c){c.checked=false});bar()};
+window.entregaMulti=function(){const go=sel().filter(function(x){return!x.done});if(!go.length)return;let last='';try{last=localStorage.getItem('caudi_lastrecibe')||''}catch(e){}
+modal('<h3>📦 Marcar '+go.length+' certificado'+(go.length>1?'s':'')+' como entregado'+(go.length>1?'s':'')+'</h3><label>¿Quién recibe?</label><input id="emq" placeholder="Nombre de quien recibe" value="'+esc(last)+'"><div class="est">Se usará el mismo nombre para los '+go.length+' seleccionados.</div><div class="est" id="emp"></div><div class="acts"><button class="btn" id="emb">Confirmar entrega</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+setTimeout(function(){const i=$('emq');if(i){i.focus();i.select()}},50);
+$('emb').onclick=async function(){const q=$('emq').value.trim();if(!q){$('emp').textContent='Debe escribir el nombre de quien recibe.';return}this.disabled=true;try{localStorage.setItem('caudi_lastrecibe',q)}catch(e){}let ok=0,bad=0;for(const x of go){$('emp').textContent='Registrando '+(ok+bad+1)+' de '+go.length+'…';try{await escribir('history','update',x.id,{entregado:true,fecha_entrega:ahora(),recibido_por:q.toUpperCase(),entregado_por:USER.username});ok++}catch(e){bad++}}closeModal();toast('✅ '+ok+' entrega(s) registrada(s)'+(bad?' · '+bad+' con error':''),!bad);window._entGo()}};
+window.revertMulti=function(){const go=sel().filter(function(x){return x.done});if(!go.length)return;
+modal('<h3>↩ Revertir '+go.length+' entrega'+(go.length>1?'s':'')+'</h3><div class="est">Volverán a «pendientes de entrega» y se borrará quién recibió.</div><div class="est" id="erp"></div><div class="acts"><button class="btn" id="erb2">Revertir</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
+$('erb2').onclick=async function(){this.disabled=true;let ok=0,bad=0;for(const x of go){$('erp').textContent='Revirtiendo '+(ok+bad+1)+' de '+go.length+'…';try{await escribir('history','update',x.id,{entregado:false,fecha_entrega:'',recibido_por:'',entregado_por:''});ok++}catch(e){bad++}}closeModal();toast('✅ '+ok+' revertida(s)'+(bad?' · '+bad+' con error':''),!bad);window._entGo()}};
+let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(decorate,150)}).observe(document.body,{childList:true,subtree:true})}
+if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
