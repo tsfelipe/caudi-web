@@ -744,7 +744,7 @@ function abrirEnEmisor(id){
 function verRad(id){
   const r=_rad[id];if(!r)return;
   const kv=(l,v)=>v?'<div class="kv"><b>'+l+'</b><span>'+esc(v)+'</span></div>':"";
-  const aud=(r.auditoria||[]).slice(-6).reverse().map(a=>'<div style="font-size:12px;color:var(--muted);padding:2px 0">'+esc((a.ts||"").slice(0,16).replace("T"," "))+' · '+esc(a.usuario||"")+' · '+esc(a.accion||"")+(a.detalle?' — '+esc(a.detalle):'')+'</div>').join("");
+  const aud=(r.auditoria||[]).slice(-6).reverse().map(a=>'<div style="font-size:12px;color:var(--muted);padding:2px 0">'+esc(fFH(a.ts))+' · '+esc(a.usuario||"")+' · '+esc(a.accion||"")+(a.detalle?' — '+esc(a.detalle):'')+'</div>').join("");
   const b=[];
   if(perms.acc_generar_pdf)b.push('<button class="btn" style="background:#0f766e" onclick="abrirEnEmisor(\''+esc(id)+'\')">🖨️ Generar certificado</button>');
   if(perms.acc_asignar)b.push('<button class="btn" onclick="asignarVis(\''+esc(id)+'\')">👷 Asignar visita</button>');
@@ -836,11 +836,11 @@ async function vAuditoria(m){
   let all=[];
   const pintar=()=>{const f=$("aq").value.trim().toLowerCase();const l=f?all.filter(a=>(a.usuario+" "+a.accion+" "+a.rad+" "+a.detalle).toLowerCase().includes(f)):all;
     $("as").textContent=l.length+" movimiento(s)"+(l.length>500?" (mostrando 500)":"");
-    $("ar").innerHTML=l.length?'<div class="card tablewrap"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Radicado</th><th>Detalle</th></tr></thead><tbody>'+l.slice(0,500).map(a=>'<tr><td style="white-space:nowrap">'+esc((a.ts||"").slice(0,16).replace("T"," "))+'</td><td>'+esc(a.usuario)+'</td><td>'+esc(a.accion)+'</td><td>'+esc(a.rad)+'</td><td>'+esc(a.detalle)+'</td></tr>').join("")+'</tbody></table></div>':""};
+    $("ar").innerHTML=l.length?'<div class="card tablewrap"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Radicado</th><th>Detalle</th></tr></thead><tbody>'+l.slice(0,500).map(a=>'<tr><td style="white-space:nowrap">'+esc(fFH(a.ts))+'</td><td>'+esc(a.usuario)+'</td><td>'+esc(a.accion)+'</td><td>'+esc(a.rad)+'</td><td>'+esc(a.detalle)+'</td></tr>').join("")+'</tbody></table></div>':""};
   const go=async()=>{$("as").textContent="Cargando…";
     try{const {data}=await get("radicados?select=numero_radicado,auditoria&order=updated_at.desc.nullslast&limit=400");all=[];
       data.forEach(r=>(r.auditoria||[]).forEach(a=>all.push({ts:a.ts||"",usuario:a.usuario||"",accion:a.accion||"",detalle:a.detalle||"",rad:r.numero_radicado})));
-      all.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));pintar()}catch(e){$("as").textContent="Error: "+e.message}};
+      all.sort((a,b)=>{const m=s=>{s=String(s||"");const d=/(Z|[+-]\d\d:?\d\d)$/.test(s)?new Date(s):new Date(s.replace(" ","T"));return isNaN(d)?0:d.getTime()};return m(b.ts)-m(a.ts)});pintar()}catch(e){$("as").textContent="Error: "+e.message}};
   $("ab").onclick=go;$("aq").addEventListener("input",pintar);go();
 }
 /* --- Festivos (pestaña de Ajustes) --- */
