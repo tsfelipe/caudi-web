@@ -684,21 +684,28 @@ if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 })();
 (function(){
 async function pg(q){let all=[],off=0;while(true){const d=(await get(q+'&limit=1000&offset='+off)).data;all=all.concat(d);if(d.length<1000)break;off+=1000}return all}
-window.revDatos=async function(){const st=$('rvs');const b=$('rvb');if(typeof XLSX==='undefined'){st.textContent='Falta la librería de Excel.';return}b.disabled=true;st.textContent='Revisando los radicados…';
+window.revDatos=async function(){const st=$('rvs');const b=$('rvb');if(typeof XLSX==='undefined'){st.textContent='Falta la librería de Excel.';return}b.disabled=true;st.textContent='Revisando radicados y certificados…';
 try{const r=await pg('radicados?select=id,numero_radicado,remitente,cedula,estado,fecha_radicacion_fisica,pdf_respuesta&order=numero_radicado.asc');
+const hs=await pg('history?select='+COLS+',extra&order=id.asc');
 const row=function(x,extra){return{Radicado:x.numero_radicado,Remitente:x.remitente,Cédula:x.cedula||'',Estado:x.estado,'Fecha radicación':x.fecha_radicacion_fisica||'',Problema:extra}};
 const A=r.filter(function(x){return x.estado==='RESUELTO'&&!(x.pdf_respuesta&&String(x.pdf_respuesta).trim())}).map(function(x){return row(x,'Resuelto sin PDF de respuesta')});
 const B=r.filter(function(x){return!(x.cedula&&String(x.cedula).trim())}).map(function(x){return row(x,'Sin cédula')});
 const C=r.filter(function(x){return x.estado!=='RESUELTO'&&x.estado!=='CANCELADO_USUARIO'&&x.pdf_respuesta&&String(x.pdf_respuesta).trim()}).map(function(x){return row(x,'Tiene PDF pero no está resuelto')});
 const nm={};r.forEach(function(x){const k=String(x.numero_radicado||'').trim();if(k)nm[k]=(nm[k]||0)+1});
 const D=r.filter(function(x){return nm[String(x.numero_radicado||'').trim()]>1}).map(function(x){return row(x,'Número de radicado repetido')});
+const hr=function(h,extra){const ex=h.extra||{};return{Consecutivo:h.consecutivo,Nombre:h.nombre,Documento:h.numero_doc,Radicado:h.radicado||'','Fecha generación':h.fecha_generacion||'',Entregado:(h.entregado===true||String(h.entregado)==='true')?'Sí':'No','Fecha entrega':h.fecha_entrega||'','Recibido por':ex.recibido_por||'',Problema:extra}};
+const isE=function(h){return h.entregado===true||String(h.entregado)==='true'};
+const E=hs.filter(function(h){return isE(h)&&!(h.extra&&h.extra.recibido_por&&String(h.extra.recibido_por).trim())}).map(function(h){return hr(h,'Entregado sin «recibido por»')});
+const F=hs.filter(function(h){const k=String(h.radicado||'').trim();return k&&!nm[k]}).map(function(h){return hr(h,'Certificado con radicado que no existe')});
+const yr=function(s){const m=String(s||'').match(/(20\d\d)/);return m?m[1]:''};const cg={};hs.forEach(function(h){if(h.consecutivo==null||h.consecutivo==='')return;const k=h.consecutivo+'|'+(h.is_comercial?'c':'r')+'|'+yr(h.fecha_generacion);(cg[k]=cg[k]||[]).push(h)});
+const G=[];Object.keys(cg).forEach(function(k){if(cg[k].length>1)cg[k].forEach(function(h){G.push(hr(h,'Consecutivo repetido ('+k.split('|')[0]+')'))})});
 const wb=XLSX.utils.book_new();
-XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{Revisión:'Resueltos sin PDF de respuesta',Cantidad:A.length},{Revisión:'Radicados sin cédula',Cantidad:B.length},{Revisión:'Con PDF pero sin resolver',Cantidad:C.length},{Revisión:'Número de radicado repetido',Cantidad:D.length},{Revisión:'Total radicados revisados',Cantidad:r.length}]),'Resumen');
-[['Resueltos sin PDF',A],['Sin cédula',B],['PDF sin resolver',C],['Repetidos',D]].forEach(function(p){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(p[1].length?p[1]:[{Resultado:'Sin hallazgos'}]),p[0])});
+XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{Revisión:'Resueltos sin PDF de respuesta',Cantidad:A.length},{Revisión:'Radicados sin cédula',Cantidad:B.length},{Revisión:'Con PDF pero sin resolver',Cantidad:C.length},{Revisión:'Número de radicado repetido',Cantidad:D.length},{Revisión:'Certificados entregados sin recibido por',Cantidad:E.length},{Revisión:'Certificados con radicado inexistente',Cantidad:F.length},{Revisión:'Consecutivos repetidos (filas)',Cantidad:G.length},{Revisión:'Total radicados revisados',Cantidad:r.length},{Revisión:'Total certificados revisados',Cantidad:hs.length}]),'Resumen');
+[['Resueltos sin PDF',A],['Sin cédula',B],['PDF sin resolver',C],['Radicados repetidos',D],['Entregados sin recibe',E],['Radicado inexistente',F],['Consecutivos repetidos',G]].forEach(function(p){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(p[1].length?p[1]:[{Resultado:'Sin hallazgos'}]),p[0])});
 XLSX.writeFile(wb,'revision_datos_caudi.xlsx');
-st.textContent='✅ Listo: '+A.length+' resueltos sin PDF · '+B.length+' sin cédula · '+C.length+' PDF sin resolver · '+D.length+' repetidos (de '+r.length+' radicados).'}
-catch(e){st.textContent='Error: '+e.message}b.disabled=false};
-function put(){if(window._modAct!=='informes'||document.getElementById('rvd'))return;const m=document.querySelector('#main');if(!m||!m.querySelector('h2'))return;const c=document.createElement('div');c.className='card';c.id='rvd';c.innerHTML='<h3 style="margin:0 0 6px">🔎 Revisión de datos</h3><div class="est">Genera un Excel con los radicados que tienen datos por revisar: resueltos sin PDF de respuesta, sin cédula, con PDF pero sin resolver y con número repetido. No modifica nada.</div><div class="row" style="margin-top:8px"><button class="btn" id="rvb" onclick="revDatos()">📥 Generar Excel de revisión</button></div><div class="est" id="rvs"></div>';m.appendChild(c)}
+st.textContent='✅ Listo: '+A.length+' resueltos sin PDF · '+B.length+' sin cédula · '+C.length+' PDF sin resolver · '+D.length+' radicados repetidos · '+E.length+' entregados sin «recibido por» · '+F.length+' con radicado inexistente · '+G.length+' consecutivos repetidos.'}
+catch(e){st.textContent='Error: '+e.message}b.disabled=false}
+function put(){if(window._modAct!=='informes'||document.getElementById('rvd'))return;const m=document.querySelector('#main');if(!m||!m.querySelector('h2'))return;const c=document.createElement('div');c.className='card';c.id='rvd';c.innerHTML='<h3 style="margin:0 0 6px">🔎 Revisión de datos</h3><div class="est">Genera un Excel con datos por revisar: radicados (resueltos sin PDF, sin cédula, con PDF sin resolver, número repetido) y certificados (entregados sin «recibido por», radicado inexistente, consecutivo repetido). No modifica nada.</div><div class="row" style="margin-top:8px"><button class="btn" id="rvb" onclick="revDatos()">📥 Generar Excel de revisión</button></div><div class="est" id="rvs"></div>';m.appendChild(c)}
 let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(put,200)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 })();
