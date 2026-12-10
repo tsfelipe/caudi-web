@@ -369,7 +369,7 @@ async function editarCert(id){
     const nom=$("xn").value.trim(),num=$("xd").value.trim(),dir=$("xr").value.trim(),brr=$("xb").value.trim(),pv=$("xp").value.trim();
     if(!nom||!num||!dir||!brr||!pv){$("xer").textContent="Complete nombre, documento, barrio, dirección e identificación predial.";return}
     const mat=$("xm").value==="mat";
-    if(!confirm("¿Regenerar el certificado "+cons(d)+"?\nEl PDF anterior será reemplazado."))return;
+    if(!await confirmar("¿Regenerar el certificado "+cons(d)+"?\nEl PDF anterior será reemplazado."))return;
     $("xg").disabled=true;$("xg").textContent="Generando… (puede tardar hasta 1 minuto)";
     try{
       const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/emitir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,editar_id:id,datos:{tipo_plantilla:comercial?"comercial":(($("xru")&&$("xru").checked)?"rural":"residencial"),radicado:d.radicado||"",nombre:nom,tipo_doc:$("xt").value,numero:num,barrio:brr,direccion:dir,estrato:$("xe").value,label_predio:mat?"Matrícula Inmobiliaria":"Cédula catastral",id_predio:mat?(pv.startsWith(MAT_PREFIX)?pv:MAT_PREFIX+pv):pv,email:ex.email_ciudadano||"",telefono:d.telefono_ciudadano||""}})});
@@ -380,7 +380,7 @@ async function editarCert(id){
 }
 async function borrarCert(id){
   const d=_hrows[id];if(!d)return;
-  if(!confirm("¿Borrar el certificado N° "+cons(d)+" de "+d.nombre+"?\nPasará a la Papelera y podrá restaurarse."))return;
+  if(!await confirmar("¿Borrar el certificado N° "+cons(d)+" de "+d.nombre+"?\nPasará a la Papelera y podrá restaurarse."))return;
   try{await escribir("history","delete",id);toast("Certificado enviado a la Papelera",true);window._hGo()}catch(e){alert("No se pudo borrar: "+e.message)}
 }
 /* ---------- PAPELERA ---------- */
@@ -397,11 +397,11 @@ async function vPapelera(m){
       $("pr").innerHTML=l.length?'<div class="card tablewrap"><table><thead><tr><th>Tipo</th><th>Detalle</th><th>Borrado</th><th></th></tr></thead><tbody>'+l.map(x=>{const g=x.registro||{};
         const det=x.tabla==="history"?("Certificado N° "+(g.consecutivo||"")+" — "+(g.nombre||"")+" "+(g.numero_doc||"")):("Radicado "+(g.numero_radicado||g.id||"")+" — "+(g.remitente||"")+" "+(g.cedula||""));
         return '<tr><td>'+(x.tabla==="history"?"Certificado":"Radicado")+'</td><td>'+esc(det)+'</td><td>'+fmtF(x.borrado_en)+'</td><td><button class="btn sec" style="padding:5px 10px;font-size:12px" data-r="'+esc(x.id)+'">↩️ Restaurar</button>'+(perms.es_admin_sistema?' <button class="btn sec" style="padding:5px 10px;font-size:12px;color:#b91c1c" data-d="'+esc(x.id)+'">🗑️ Eliminar</button>':'')+'</td></tr>'}).join("")+'</tbody></table></div>':"";
-      $("pr").querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Restaurar este elemento?"))return;try{await papelera("restaurar",b.dataset.r);toast("Restaurado",true);go()}catch(e){toast("Error: "+e.message)}});
-      $("pr").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Eliminar DEFINITIVAMENTE este elemento? No se puede deshacer."))return;try{const _x=_pap[b.dataset.d];const _u=(JSON.stringify(_x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]);await papelera("eliminar",b.dataset.d);let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const ok=(j.resultados||[]).filter(z=>z.ok).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"}}catch(e){_m=" · (no se pudo limpiar Cloudinary)"}toast("Eliminado definitivamente"+_m,true);go()}catch(e){toast("Error: "+e.message)}});
+      $("pr").querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!await confirmar("¿Restaurar este elemento?"))return;try{await papelera("restaurar",b.dataset.r);toast("Restaurado",true);go()}catch(e){toast("Error: "+e.message)}});
+      $("pr").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!await confirmar("¿Eliminar DEFINITIVAMENTE este elemento? No se puede deshacer."))return;try{const _x=_pap[b.dataset.d];const _u=(JSON.stringify(_x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]);await papelera("eliminar",b.dataset.d);let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const ok=(j.resultados||[]).filter(z=>z.ok).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"}}catch(e){_m=" · (no se pudo limpiar Cloudinary)"}toast("Eliminado definitivamente"+_m,true);go()}catch(e){toast("Error: "+e.message)}});
     }catch(e){$("ps").textContent="Error: "+e.message}
   };
-  if($("pv"))$("pcs").onclick=sincCloud;$("pv").onclick=async()=>{if(!confirm("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{const _l=await papelera("listar");const _u=[];_l.forEach(x=>{(JSON.stringify(x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]).forEach(u=>_u.push(u))});await papelera("vaciar");let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const rs=j.resultados||[];const ok=rs.filter(z=>z.ok).length,uso=rs.filter(z=>/en uso/.test(z.motivo||"")).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"+(uso?" ("+uso+" se conservan porque otro registro los usa)":"")}}catch(e){_m=" · (no se pudieron borrar los archivos en Cloudinary)"}toast("Papelera vaciada"+_m,true);go()}catch(e){toast("Error: "+e.message)}};
+  if($("pv"))$("pcs").onclick=sincCloud;$("pv").onclick=async()=>{if(!await confirmar("¿Vaciar la papelera? Se borrará TODO su contenido de forma definitiva."))return;try{const _l=await papelera("listar");const _u=[];_l.forEach(x=>{(JSON.stringify(x).match(/https:\/\/res\.cloudinary\.com[^"\\]+/g)||[]).forEach(u=>_u.push(u))});await papelera("vaciar");let _m="";try{if(_u.length&&EMISOR_URL){const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/borrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,urls:[...new Set(_u)]})});const j=await r.json();const rs=j.resultados||[];const ok=rs.filter(z=>z.ok).length,uso=rs.filter(z=>/en uso/.test(z.motivo||"")).length;_m=" · "+ok+" archivo(s) borrados de Cloudinary"+(uso?" ("+uso+" se conservan porque otro registro los usa)":"")}}catch(e){_m=" · (no se pudieron borrar los archivos en Cloudinary)"}toast("Papelera vaciada"+_m,true);go()}catch(e){toast("Error: "+e.message)}};
   go();
 }
 
@@ -429,14 +429,14 @@ function vEntrega(m){
 }
 async function entregar(id){
   const d=_entRows[id];if(!d)return;
-  const quien=prompt("¿Quién recibe el certificado de "+(d.nombre||"")+"?\n(Nombre de quien recibe)","");
+  const quien=await pedir("¿Quién recibe el certificado de "+(d.nombre||"")+"?\n(Nombre de quien recibe)","");
   if(quien===null)return;if(!quien.trim()){alert("Debe escribir el nombre de quien recibe.");return}
   try{await escribir("history","update",id,{entregado:true,fecha_entrega:ahora(),recibido_por:quien.trim().toUpperCase(),entregado_por:USER.username});
     $("es").textContent="✅ Entrega registrada.";window._entGo()}
   catch(e){alert("No se pudo guardar: "+e.message)}
 }
 async function revertir(id){
-  if(!confirm("¿Revertir la entrega de este certificado?"))return;
+  if(!await confirmar("¿Revertir la entrega de este certificado?"))return;
   try{await escribir("history","update",id,{entregado:false,fecha_entrega:"",recibido_por:"",entregado_por:""});window._entGo()}
   catch(e){alert("No se pudo guardar: "+e.message)}
 }
@@ -705,6 +705,15 @@ if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 (function(){
 window.alert=function(m){const s=String(m==null?'':m);const bad=/no se pudo|error|debe|falta|no hay|inv[aá]lid|incorrect|no tiene|fall/i.test(s);try{toast(s,!bad)}catch(e){console.log(s)}};
 })();
+(function(){
+function dlg(msg,build){return new Promise(function(res){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';const box=document.createElement('div');box.className='card';box.style.cssText='max-width:440px;width:100%;margin:0;border:1px solid #334155;box-shadow:0 10px 40px rgba(0,0,0,.6)';o.appendChild(box);document.body.appendChild(o);
+let done=false;function end(v){if(done)return;done=true;document.removeEventListener('keydown',kd,true);o.remove();res(v)}
+function kd(e){if(e.key==='Escape'){e.stopPropagation();e.preventDefault();end(build.cancelVal)}else if(e.key==='Enter'&&build.enter){e.stopPropagation();e.preventDefault();build.enter(end)}}
+document.addEventListener('keydown',kd,true);build.render(box,end);});}
+window.confirmar=function(msg){const danger=/borrar|eliminar|vaciar|definitiv|revertir|cancelar el|anular/i.test(String(msg));
+return dlg(msg,{cancelVal:false,enter:function(end){end(true)},render:function(box,end){const m=document.createElement('div');m.style.cssText='white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:14px';m.textContent=String(msg);const a=document.createElement('div');a.className='acts';const y=document.createElement('button');y.className='btn';y.textContent='Aceptar';if(danger)y.style.background='#dc2626';const n=document.createElement('button');n.className='btn sec';n.textContent='Cancelar';y.onclick=function(){end(true)};n.onclick=function(){end(false)};a.appendChild(y);a.appendChild(n);box.appendChild(m);box.appendChild(a);setTimeout(function(){(danger?n:y).focus()},30)}})};
+window.pedir=function(msg,def){return dlg(msg,{cancelVal:null,enter:function(end){const i=document.getElementById('pedirIn');end(i?i.value:'')},render:function(box,end){const m=document.createElement('div');m.style.cssText='white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:10px';m.textContent=String(msg);const i=document.createElement('input');i.id='pedirIn';i.value=def||'';i.style.cssText='width:100%;margin-bottom:12px';const a=document.createElement('div');a.className='acts';const y=document.createElement('button');y.className='btn';y.textContent='Aceptar';const n=document.createElement('button');n.className='btn sec';n.textContent='Cancelar';y.onclick=function(){end(i.value)};n.onclick=function(){end(null)};a.appendChild(y);a.appendChild(n);box.appendChild(m);box.appendChild(i);box.appendChild(a);setTimeout(function(){i.focus();i.select()},30)}})};
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
@@ -774,7 +783,7 @@ async function importarRad(file){
     const falt=["remitente","cedula","telefono","direccion"].filter(c=>!(c in data[0]));
     if(falt.length){alert("El Excel no tiene estas columnas requeridas:\n"+falt.join(", ")+"\n\nColumnas encontradas: "+Object.keys(data[0]).join(", ")+"\n\nColumnas esperadas: Remitente, Cedula, Telefono, Direccion, Email, Barrio, Proceso_Destino, Asunto, Radicado (opcional)");return}
     const buenas=data.filter(r=>r.remitente&&r.cedula);
-    if(!confirm("Se importarán "+buenas.length+" radicados"+(data.length-buenas.length?" ("+(data.length-buenas.length)+" filas sin remitente o cédula se omiten)":"")+".\n¿Continuar?"))return;
+    if(!await confirmar("Se importarán "+buenas.length+" radicados"+(data.length-buenas.length?" ("+(data.length-buenas.length)+" filas sin remitente o cédula se omiten)":"")+".\n¿Continuar?"))return;
     const hoy=hoyL(),venc=sumarHab(hoy,15),yy=String(new Date().getFullYear()%100);
     let ok=0;const err=[];const base=Date.now();const EXIST=new Set(((await get("radicados","")).data||[]).map(x=>x.id));
     $("vs").textContent="Importando…";
@@ -899,7 +908,7 @@ async function flujoCert(id,paso){
     firma:["PENDIENTE_FIRMA","ENVIADO_A_FIRMA","Certificado enviado a firma",{},"¿Marcar como enviado a firma?"],
     firmado:["RESUELTO","CERTIFICADO_FIRMADO","Certificado firmado",{fecha_firma:ahora()},"¿Marcar el certificado como FIRMADO? El radicado quedará RESUELTO."],
     rehacer:["VISITA_REALIZADA","CERTIFICADO_REHECHO","Se devuelve para rehacer el certificado",{pdf_respuesta:"",fecha_elaboracion:"",fecha_firma:""},"¿Devolver el radicado a VISITA REALIZADA para rehacer el certificado? Se borra el PDF de respuesta."]}[paso];
-  if(!confirm(T[4]))return;
+  if(!await confirmar(T[4]))return;
   try{await auditar(r,T[1],T[2],{estado:T[0],...T[3]});closeModal();toast("Estado actualizado: "+T[0],true);refrescar()}catch(e){alert("No se pudo guardar: "+e.message)}
 }
 async function auditar(r,accion,detalle,cols){
@@ -921,7 +930,7 @@ function cambiarEstado(id){
   $("ceb").onclick=async()=>{const n=$("ce2").value;try{await auditar(r,"CAMBIO_ESTADO",r.estado+" → "+n+($("cm").value?" · "+$("cm").value:""),{estado:n});closeModal();refrescar()}catch(e){alert("No se pudo guardar: "+e.message)}};
 }
 async function borrarRad(id){
-  const r=_rad[id];if(!confirm("¿Eliminar el radicado "+r.numero_radicado+"?\nPasará a la Papelera y podrá restaurarse."))return;
+  const r=_rad[id];if(!await confirmar("¿Eliminar el radicado "+r.numero_radicado+"?\nPasará a la Papelera y podrá restaurarse."))return;
   try{await escribir("radicados","delete",id);closeModal();refrescar()}catch(e){alert("No se pudo eliminar: "+e.message)}
 }
 function nuevoRad(){
@@ -1120,7 +1129,7 @@ async function ajBarrios(box){
       modal('<h3>✏️ Editar barrio</h3><label>Código</label><input id="ec" value="'+esc(cod)+'"><label>Nombre</label><input id="en2" value="'+esc(nom)+'" style="text-transform:uppercase"><label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="es2" style="width:auto" '+(old.includes("[S]")?"checked":"")+'> Tiene sector</label><div class="est" id="eer" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="eok">Guardar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
       $("eok").onclick=async()=>{const c=$("ec").value.trim(),n=$("en2").value.trim().toUpperCase();if(!c||!n){$("eer").textContent="Complete código y nombre";return}
         try{const i=lista.indexOf(old);lista[i]=c+" - "+n+($("es2").checked?" [S]":"");await guardar();closeModal();toast("Barrio actualizado",true);pintar()}catch(x){$("eer").textContent=x.message}}});
-    box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const old=lista[+b.dataset.d];if(!confirm("¿Borrar el barrio "+old+"?"))return;
+    box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const old=lista[+b.dataset.d];if(!await confirmar("¿Borrar el barrio "+old+"?"))return;
       try{lista.splice(+b.dataset.d,1);await guardar();toast("Barrio borrado",true);pintar()}catch(x){toast("Error: "+x.message)}});
   };
   pintar();
@@ -1135,9 +1144,9 @@ async function ajPlantillas(box){
   +'<input type="file" id="pfi" accept=".docx" class="hidden">';
   let cur=null;
   box.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{cur=b.dataset.up;$("pfi").value="";$("pfi").click()});
-  $("pfi").onchange=()=>{const f=$("pfi").files[0];if(!f)return;if(!/\.docx$/i.test(f.name)){toast("Debe ser un archivo .docx");return}
+  $("pfi").onchange=async()=>{const f=$("pfi").files[0];if(!f)return;if(!/\.docx$/i.test(f.name)){toast("Debe ser un archivo .docx");return}
     if(f.size>8*1024*1024){toast("El archivo es muy grande (máx. 8 MB)");return}
-    if(!confirm("¿Reemplazar la plantilla "+cur+" por «"+f.name+"»?"))return;
+    if(!await confirmar("¿Reemplazar la plantilla "+cur+" por «"+f.name+"»?"))return;
     const rd=new FileReader();rd.onload=async()=>{try{const b64=String(rd.result).split(",")[1];await cfgSet("templates_"+cur,{name:f.name,base64:b64});toast("Plantilla actualizada",true);ajPlantillas(box)}catch(e){toast("Error: "+e.message)}};rd.readAsDataURL(f)};
   box.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>{const v=cfg["templates_"+b.dataset.dl];const bin=atob(v.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([u],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));a.download=v.name||("plantilla_"+b.dataset.dl+".docx");a.click()});
@@ -1149,7 +1158,7 @@ async function ajConsec(box){
   box.innerHTML='<div class="card" style="max-width:520px"><b>Control de consecutivos</b><div class="est">Es el número que tendrá el PRÓXIMO certificado. Cámbielo solo si necesita corregir la numeración.</div><label class="lb">Siguiente Residencial (y Rural)</label><input id="cr" type="number" min="1" value="'+esc(s.nextConsecutivoResidencial??"")+'"><label class="lb">Siguiente Comercial</label><input id="cc" type="number" min="1" value="'+esc(s.nextConsecutivoComercial??"")+'"><div class="est" id="ce" style="color:#b91c1c"></div><div class="acts"><button class="btn" id="cg">Guardar consecutivos</button></div></div>';
   document.querySelectorAll(".lb").forEach(l=>{l.style.cssText="font-size:12px;font-weight:700;color:var(--muted);display:block;margin:12px 0 4px"});
   $("cg").onclick=async()=>{const r=parseInt($("cr").value),c=parseInt($("cc").value);if(!(r>0)||!(c>0)){$("ce").textContent="Escriba números válidos.";return}
-    if(!confirm("¿Cambiar el siguiente consecutivo a Residencial "+r+" y Comercial "+c+"?"))return;
+    if(!await confirmar("¿Cambiar el siguiente consecutivo a Residencial "+r+" y Comercial "+c+"?"))return;
     try{const cur=await ajSettings();cur.nextConsecutivoResidencial=r;cur.nextConsecutivoComercial=c;await cfgSet("settings",cur);toast("Consecutivos guardados",true)}catch(e){$("ce").textContent="Error: "+e.message}};
 }
 async function ajCorreo(box){
@@ -1184,7 +1193,7 @@ function editarUsuario(un){
       closeModal();window._uGo()}
     catch(e){$("uerr").textContent="No se pudo guardar: "+e.message;$("ub").disabled=false}
   };
-  if($("ud"))$("ud").onclick=async()=>{if(!confirm("¿Eliminar el usuario "+un+"?\nEsta acción no se puede deshacer."))return;
+  if($("ud"))$("ud").onclick=async()=>{if(!await confirmar("¿Eliminar el usuario "+un+"?\nEsta acción no se puede deshacer."))return;
     try{await escribir("users","delete",un);closeModal();window._uGo()}catch(e){$("uerr").textContent="No se pudo eliminar: "+e.message}};
 }
 
@@ -1257,7 +1266,7 @@ function rechazarSol(rp){
 async function resolverSol(rp,accion,motivo){
   const x=_sol[rp];
   const msg={aprobar:"¿Aprobar la solicitud "+rp+" de "+(x.nombre||"")+"?\nSe creará el radicado "+rp+" en Ventanilla.",eliminar:"¿Eliminar definitivamente la solicitud "+rp+"?\nNo se puede deshacer.",rechazar:null}[accion];
-  if(msg&&!confirm(msg))return;
+  if(msg&&!await confirmar(msg))return;
   try{await rpcAut("caudi_portal_resolver",{p_rp:rp,p_accion:accion,p_motivo:motivo||""});
     if(accion==="aprobar"){try{await generarExpediente(rp,true)}catch(e){console.warn("Expediente no generado",e)}}
     closeModal();window._sGo();
@@ -1340,9 +1349,9 @@ async function vEmitir(m){
     if((b.includes("MALVINAS")||brr.toUpperCase().includes("[S]"))&&$("es").value.trim()){let sc=$("es").value.trim();if(!/^sector/i.test(sc))sc="sector "+sc;b+=" "+sc}
     const est=$("ee3").value;
     const tipo=est.includes("Comercial")?"comercial":($("eru").checked?"rural":"residencial");
-    if(!$("er").value.trim()){try{const dg=num.replace(/\D/g,"");if(dg.length>=5){const rv=await get("radicados?select=id,estado&cedula=eq."+dg+"&estado=in.("+ABIERTOS_L+")&limit=3");const ab=rv.data||rv;if(ab&&ab.length&&confirm("⚠️ Este ciudadano tiene el radicado "+ab[0].id+" abierto ("+ab[0].estado+").\n\nSi genera sin vincularlo, el certificado saldrá SIN número de radicado y el radicado quedará sin cerrar.\n\nAceptar = vincular el radicado "+ab[0].id+" y continuar\nCancelar = seguir sin radicado"))$("er").value=ab[0].id}}catch(_){}}
+    if(!$("er").value.trim()){try{const dg=num.replace(/\D/g,"");if(dg.length>=5){const rv=await get("radicados?select=id,estado&cedula=eq."+dg+"&estado=in.("+ABIERTOS_L+")&limit=3");const ab=rv.data||rv;if(ab&&ab.length&&await confirmar("⚠️ Este ciudadano tiene el radicado "+ab[0].id+" abierto ("+ab[0].estado+").\n\nSi genera sin vincularlo, el certificado saldrá SIN número de radicado y el radicado quedará sin cerrar.\n\nAceptar = vincular el radicado "+ab[0].id+" y continuar\nCancelar = seguir sin radicado"))$("er").value=ab[0].id}}catch(_){}}
     let adv="";try{adv=await avisoDuplicado(idp,num)}catch(_){}
-    if(!confirm((adv?adv+"\n\n":"")+"¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
+    if(!await confirmar((adv?adv+"\n\n":"")+"¿Generar el certificado para "+nom.toUpperCase()+"?\nSe reservará un número consecutivo y no se podrá deshacer."))return;
     $("eg").disabled=true;$("eg").textContent="Generando… (puede tardar hasta 1 minuto si el servidor estaba dormido)";
     try{
       const r=await fetch(EMISOR_URL.replace(/\/$/,"")+"/emitir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({u:CRED.u,h:CRED.h,datos:{tipo_plantilla:tipo,radicado:$("er").value.trim(),nombre:nom,tipo_doc:$("et").value,numero:num,barrio:b,direccion:dir,estrato:est,label_predio:lab,id_predio:idp,email:$("eem").value.trim(),telefono:$("etl").value.trim()}})});
@@ -1421,7 +1430,7 @@ async function sincCloud(){
     b.disabled=false;b.textContent="☁️ Sincronizar Cloudinary";
     if(!j.sobrantes){toast("Cloudinary ya está sincronizado: "+j.total_nube+" archivos, todos en uso"+(j.faltan_en_nube?" · ⚠️ "+j.faltan_en_nube+" enlace(s) de CauDi sin archivo":""),true);return}
     const det=Object.entries(j.sobrantes_por_carpeta||{}).slice(0,8).map(([k,v])=>k.replace("caudi/","")+": "+v.n+" ("+v.mb+" MB)").join("\n");
-    if(!confirm("Se encontraron "+j.sobrantes+" archivo(s) en Cloudinary ("+j.mb_sobrantes+" MB) que ya no usa ningún registro de CauDi.\n\n"+det+"\n\nNo se tocan los archivos en uso ni las carpetas expedientes / respaldo.\nEsta acción NO se puede deshacer. ¿Borrarlos?"))return;
+    if(!await confirmar("Se encontraron "+j.sobrantes+" archivo(s) en Cloudinary ("+j.mb_sobrantes+" MB) que ya no usa ningún registro de CauDi.\n\n"+det+"\n\nNo se tocan los archivos en uso ni las carpetas expedientes / respaldo.\nEsta acción NO se puede deshacer. ¿Borrarlos?"))return;
     b.disabled=true;let tot=0,quedan=j.sobrantes;
     for(let i=0;i<10&&quedan>0;i++){b.textContent="Borrando… "+tot+" de "+j.sobrantes;const k=await call({borrar:true,max:300});tot+=k.borrados||0;quedan=k.sobrantes-(k.borrados||0);if(!k.borrados)break}
     toast(tot+" archivo(s) borrados de Cloudinary",true)
@@ -1535,7 +1544,7 @@ async function importarDane(ev){
     const lista=[];
     rows.forEach(r=>{const pr=String(r[0]||"").trim();if(!pr)return;let e=parseInt(r[2]);if(isNaN(e)||e<0||e>6)e=null;lista.push({predio:pr,direccion:String(r[1]||""),estrato:e,formulario:String(r[3]==null?"":r[3])})});
     if(!lista.length)throw new Error("No se encontraron predios en la hoja");
-    if(!confirm("Se cargarán "+lista.length.toLocaleString("es-CO")+" predios al sistema (los que ya existen se actualizan).\nSu Excel no se modifica.\n¿Continuar?")){st.textContent="Importación cancelada.";return}
+    if(!await confirmar("Se cargarán "+lista.length.toLocaleString("es-CO")+" predios al sistema (los que ya existen se actualizan).\nSu Excel no se modifica.\n¿Continuar?")){st.textContent="Importación cancelada.";return}
     let ok=0;const B=1000;
     for(let i=0;i<lista.length;i+=B){
       st.textContent="Importando… "+Math.min(i+B,lista.length).toLocaleString("es-CO")+" de "+lista.length.toLocaleString("es-CO");
