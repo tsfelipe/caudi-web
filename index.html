@@ -729,6 +729,22 @@ function put(){if(window._modAct!=='ventanilla'||document.getElementById('vfs'))
 let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(put,200)}).observe(document.body,{childList:true,subtree:true})}
 if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
 })();
+(function(){
+const KEY='caudi_vr_seen';const base=document.title;
+const st=document.createElement('style');st.textContent='#avisos{position:fixed;top:12px;right:12px;z-index:9000;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 24px))}#avisos .av{background:#0f172a;border:2px solid #7c3aed;color:#e2e8f0;border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:13px}#avisos .av b{display:block;margin-bottom:2px}#avisos .av .acts{margin-top:8px}#avbell{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:8000;background:#1e293b;border:1px dashed #7c3aed;color:#c4b5fd;border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer}';document.head.appendChild(st);
+function seen(){try{const s=localStorage.getItem(KEY);return s===null?null:JSON.parse(s)}catch(e){return null}}
+function setSeen(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(-400)))}catch(e){}}
+function box(){let b=document.getElementById('avisos');if(!b){b=document.createElement('div');b.id='avisos';document.body.appendChild(b)}return b}
+function abrir(){window._ventFiltro='VISITA_REALIZADA';ir('ventanilla')}
+function mostrar(rs){const n=rs.length;const lista=rs.slice(0,3).map(function(r){return (r.numero_radicado||'')+(r.visita_asignada_a?' ('+r.visita_asignada_a+')':'')}).join(', ')+(n>3?' y '+(n-3)+' más':'');
+const d=document.createElement('div');d.className='av';const b=document.createElement('b');b.textContent='✅ '+(n>1?n+' visitas terminadas':'Visita terminada');const p=document.createElement('div');p.textContent=lista+' — lista'+(n>1?'s':'')+' para certificado.';const a=document.createElement('div');a.className='acts';const o=document.createElement('button');o.className='btn';o.textContent='Abrir';o.onclick=function(){d.remove();abrir()};const x=document.createElement('button');x.className='btn sec';x.textContent='Cerrar';x.onclick=function(){d.remove()};a.appendChild(o);a.appendChild(x);d.appendChild(b);d.appendChild(p);d.appendChild(a);box().appendChild(d);setTimeout(function(){d.remove()},45000);
+try{if(window.Notification&&Notification.permission==='granted'&&document.hidden){const nt=new Notification(n>1?n+' visitas terminadas':'Visita terminada',{body:lista});nt.onclick=function(){window.focus();abrir();nt.close()}}}catch(e){}
+document.title='('+n+') '+base;}
+function bell(){const ok=typeof USER!=='undefined'&&USER;let b=document.getElementById('avbell');if(!ok||!window.Notification||Notification.permission!=='default'){if(b)b.remove();return}if(b)return;b=document.createElement('div');b.id='avbell';b.textContent='🔔 Activar avisos del navegador';b.onclick=function(){Notification.requestPermission().then(function(){bell();toast('Avisos activados',true)})};document.body.appendChild(b)}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)document.title=base});
+let busy=false;async function poll(){if(busy)return;if(typeof USER==='undefined'||!USER||typeof CRED==='undefined'||!CRED||!perms||!perms.mod_secretaria)return;busy=true;try{const r=await get('radicados?select=id,numero_radicado,visita_asignada_a&estado=eq.VISITA_REALIZADA&order=id.asc&limit=1000');const ids=r.data.map(function(x){return String(x.id)});const prev=seen();if(prev===null){setSeen(ids)}else{const nuevos=r.data.filter(function(x){return prev.indexOf(String(x.id))<0});if(nuevos.length)mostrar(nuevos);setSeen(Array.from(new Set(prev.concat(ids))))}}catch(e){}busy=false}
+setInterval(function(){poll();bell()},60000);setTimeout(function(){poll();bell()},4000);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
