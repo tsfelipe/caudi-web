@@ -407,9 +407,9 @@ async function vPapelera(m){
 
 /* ---------- ENTREGAS ---------- */
 let _entRows={};
-function ahora(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())}
+function ahora(){const d=new Date(Date.now()-5*36e5),p=n=>String(n).padStart(2,"0");return d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate())+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes())}
 function fechaL(d){const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
-function hoyL(){return fechaL(new Date())}
+function hoyL(){return new Date(Date.now()-5*36e5).toISOString().slice(0,10)}
 function vEntrega(m){
   const puede=!!perms.acc_entrega;
   $("main").innerHTML='<h2>📦 Entregas</h2><div class="card"><div class="row"><input id="eq" placeholder="Buscar por cédula, nombre, radicado…"><select id="ee"><option value="false">Pendientes de entrega</option><option value="true">Ya entregados</option></select><button class="btn" id="eb">Buscar</button></div>'+(puede?'':'<div class="est">Solo lectura: no tiene permiso para marcar entregas.</div>')+'</div><div class="est" id="es"></div><div id="er"></div>';
@@ -524,7 +524,7 @@ function vGuardar(parcial){const r=_VS.cur,prev=r.fotos_visita||{};
   if(!parcial&&!_VS.gps){modal('<h3>📍 Sin ubicación GPS</h3><p>No se pudo capturar la ubicación GPS de esta visita. El GPS es la prueba de que estuvo en el predio.</p><p>¿Desea finalizar de todos modos?</p><div class="acts"><button class="btn" id="vgo">Finalizar sin GPS</button><button class="btn sec" onclick="closeModal()">Volver</button></div>');$("vgo").onclick=seguir;return}
   seguir()}
 async function vEnviar(parcial,rec,obs){const r=_VS.cur,b=$("vcb");b.disabled=true;
-  const cols={estado:parcial?"PENDIENTE_DOC":"VISITA_REALIZADA",gps_visita:_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((r.extra||{}).gps_visita||null),fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username,notas_visita:(parcial?"PENDIENTE: ":"")+obs,visita_recibida_por:rec||"Pendiente"};
+  const cols={estado:parcial?"PENDIENTE_DOC":"VISITA_REALIZADA",gps_visita:_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((r.extra||{}).gps_visita||null),fecha_visita_real:nowCO(),tecnico_responsable:USER.name||USER.username,notas_visita:(parcial?"PENDIENTE: ":"")+obs,visita_recibida_por:rec||"Pendiente"};
   const item={rid:r.id,num:r.numero_radicado,parcial:parcial,cols:cols,user:USER.username,fotos:Object.keys(_VS.ph).map(t=>({t:t,blob:_VS.ph[t].blob}))};
   try{if(!navigator.onLine)throw new Error("offline");await vSubirItem(item,m=>{$("vcs").textContent=m});pararGps();closeModal();toast(parcial?"Guardada como pendiente":"Visita finalizada",true);vVisitas()}
   catch(e){if(e.message==="offline"||/failed to fetch|network|load failed/i.test(e.message)){await qAdd(item);pararGps();closeModal();toast("📡 Sin conexión — visita guardada en este equipo. Se subirá al volver internet.");vVisitas()}
@@ -538,14 +538,14 @@ function vWa(r){let t=String(r.telefono||"").replace(/[^0-9]/g,"");if(!t)return"
 function vNoContacto(){const r=_VS.cur,x=r.extra||{},prev=Array.isArray(x.intentos_contacto)?x.intentos_contacto:[],n=prev.length+1,ult=n>=3,tel=String(r.telefono||"").trim();
   modal('<h3>🙍 No se pudo contactar</h3>'+kvm("Radicado",r.numero_radicado)+'<p>'+(ult?'⚠️ Este es el intento '+n+'/3. La visita se marcará como INCOMPLETA y saldrá de su lista de pendientes.':'Se registrará el intento '+n+'/3.'+(tel?' Después podrá avisar al ciudadano por WhatsApp.':''))+'</p><div class="est" id="vcs"></div><div class="acts"><button class="btn" id="vcb">Sí, no se pudo contactar</button><button class="btn sec" onclick="closeModal()">Cancelar</button></div>');
   $("vcb").onclick=async()=>{$("vcb").disabled=true;try{const cur=await vFresh(r.id),pr=Array.isArray((cur.extra||{}).intentos_contacto)?cur.extra.intentos_contacto:[];
-    const gps=_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((cur.extra||{}).gps_visita||null),ints=pr.concat([{fecha:new Date().toISOString(),tecnico:USER.name||USER.username,gps:gps}]),u3=ints.length>=3,nuevo=u3?"INCOMPLETO":"EN_VISITA";
-    await auditar(cur,cur.estado!==nuevo?"CAMBIO_ESTADO":"VISITA_NO_CONTACTADA",cur.estado!==nuevo?cur.estado+" → "+nuevo+" · no contactado tras 3 intentos":"No contactado (intento "+ints.length+"/3)",{estado:nuevo,estado_visita:"No contactado",gps_visita:gps,fecha_visita_real:new Date().toISOString(),tecnico_responsable:USER.name||USER.username,intentos_contacto:ints,notas_visita:u3?"NO CONTACTADO tras 3 intentos. Visita marcada como incompleta.":"NO CONTACTADO (intento "+ints.length+"/3): no fue posible realizar la visita."});
+    const gps=_VS.gps?{lat:_VS.gps.lat,lng:_VS.gps.lng}:((cur.extra||{}).gps_visita||null),ints=pr.concat([{fecha:nowCO(),tecnico:USER.name||USER.username,gps:gps}]),u3=ints.length>=3,nuevo=u3?"INCOMPLETO":"EN_VISITA";
+    await auditar(cur,cur.estado!==nuevo?"CAMBIO_ESTADO":"VISITA_NO_CONTACTADA",cur.estado!==nuevo?cur.estado+" → "+nuevo+" · no contactado tras 3 intentos":"No contactado (intento "+ints.length+"/3)",{estado:nuevo,estado_visita:"No contactado",gps_visita:gps,fecha_visita_real:nowCO(),tecnico_responsable:USER.name||USER.username,intentos_contacto:ints,notas_visita:u3?"NO CONTACTADO tras 3 intentos. Visita marcada como incompleta.":"NO CONTACTADO (intento "+ints.length+"/3): no fue posible realizar la visita."});
     pararGps();const wa=vWa(r);
     modal('<h3>'+(u3?"Marcada como INCOMPLETA":"Intento "+ints.length+"/3 registrado")+'</h3>'+(wa?'<a class="btn" style="text-decoration:none;display:block;text-align:center;margin:8px 0;padding:14px" target="_blank" rel="noopener" href="'+esc(wa)+'">💬 Avisar al ciudadano por WhatsApp</a>':'<p>Sin teléfono registrado — avise manualmente.</p>')+'<div class="acts"><button class="btn sec" onclick="closeModal();vVisitas()">Listo</button></div>')
   }catch(e){$("vcb").disabled=false;$("vcs").textContent="Error: "+e.message}}}
 function vRechaza(){const r=_VS.cur;modal('<h3>🚫 Usuario rechaza la visita</h3><label>Motivo (obligatorio)</label><textarea id="vrm" rows="3" style="width:100%"></textarea><div class="est" id="vcs"></div><div class="acts"><button class="btn" id="vcb">Cancelar el caso</button><button class="btn sec" onclick="closeModal()">Volver</button></div>');
   $("vcb").onclick=async()=>{const m=$("vrm").value.trim();if(!m){$("vcs").textContent="Escriba el motivo";return}$("vcb").disabled=true;
-    try{const cur=await vFresh(r.id);await auditar(cur,"CAMBIO_ESTADO",cur.estado+" → CANCELADO_USUARIO · "+m,{estado:"CANCELADO_USUARIO",notas_visita:"CANCELADO. Motivo: "+m,fecha_cierre:new Date().toISOString(),tecnico_responsable:USER.name||USER.username});pararGps();closeModal();toast("Caso cancelado");vVisitas()}
+    try{const cur=await vFresh(r.id);await auditar(cur,"CAMBIO_ESTADO",cur.estado+" → CANCELADO_USUARIO · "+m,{estado:"CANCELADO_USUARIO",notas_visita:"CANCELADO. Motivo: "+m,fecha_cierre:nowCO(),tecnico_responsable:USER.name||USER.username});pararGps();closeModal();toast("Caso cancelado");vVisitas()}
     catch(e){$("vcb").disabled=false;$("vcs").textContent="Error: "+e.message}}}
 async function vVisStats(){visCss();pararGps();
   $("main").innerHTML='<div style="display:flex;align-items:center;gap:10px"><button class="btn sec" onclick="vVisitas()">‹ Volver</button><h2 style="margin:0">📊 Mis estadísticas</h2></div><div id="vsb" class="est">Calculando…</div>';
@@ -714,6 +714,21 @@ window.confirmar=function(msg){const danger=/borrar|eliminar|vaciar|definitiv|re
 return dlg(msg,{cancelVal:false,enter:function(end){end(true)},render:function(box,end){const m=document.createElement('div');m.style.cssText='white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:14px';m.textContent=String(msg);const a=document.createElement('div');a.className='acts';const y=document.createElement('button');y.className='btn';y.textContent='Aceptar';if(danger)y.style.background='#dc2626';const n=document.createElement('button');n.className='btn sec';n.textContent='Cancelar';y.onclick=function(){end(true)};n.onclick=function(){end(false)};a.appendChild(y);a.appendChild(n);box.appendChild(m);box.appendChild(a);setTimeout(function(){(danger?n:y).focus()},30)}})};
 window.pedir=function(msg,def){return dlg(msg,{cancelVal:null,enter:function(end){const i=document.getElementById('pedirIn');end(i?i.value:'')},render:function(box,end){const m=document.createElement('div');m.style.cssText='white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:10px';m.textContent=String(msg);const i=document.createElement('input');i.id='pedirIn';i.value=def||'';i.style.cssText='width:100%;margin-bottom:12px';const a=document.createElement('div');a.className='acts';const y=document.createElement('button');y.className='btn';y.textContent='Aceptar';const n=document.createElement('button');n.className='btn sec';n.textContent='Cancelar';y.onclick=function(){end(i.value)};n.onclick=function(){end(null)};a.appendChild(y);a.appendChild(n);box.appendChild(m);box.appendChild(i);box.appendChild(a);setTimeout(function(){i.focus();i.select()},30)}})};
 })();
+(function(){
+window.nowCO=function(){const d=new Date(Date.now()-5*3600000);return d.toISOString().replace('Z','-05:00')};
+const KEY='caudi_filtros';
+const PRE=[{n:'Pend. de firma',q:'',e:'PENDIENTE_FIRMA',p:1},{n:'Sin asignar',q:'',e:'PENDIENTE',p:1},{n:'En visita',q:'',e:'EN_VISITA',p:1},{n:'Listos p/ certificado',q:'',e:'VISITA_REALIZADA',p:1}];
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function save(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+const st=document.createElement('style');st.textContent='#vfs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}#vfs .fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}#vfs .fchip b{font-weight:600}#vfs .fchip i{font-style:normal;opacity:.6;margin-left:4px;padding:0 3px}#vfs .fchip i:hover{opacity:1;color:#f87171}#vfs .fadd{border-style:dashed;color:#93c5fd}';document.head.appendChild(st);
+function aplicar(f){const q=document.getElementById('vq'),e=document.getElementById('ve'),b=document.getElementById('vb');if(!q||!e)return;q.value=f.q||'';e.value=f.e||'';e.dispatchEvent(new Event('change',{bubbles:true}));if(window._vGo)window._vGo();else if(b)b.click()}
+function pintar(){const box=document.getElementById('vfs');if(!box)return;box.innerHTML='';const mine=load();
+PRE.concat(mine).forEach(function(f,i){const c=document.createElement('span');c.className='fchip';c.innerHTML='<b></b>';c.firstChild.textContent=(f.p?'':'⭐ ')+f.n;c.onclick=function(){aplicar(f)};if(!f.p){const x=document.createElement('i');x.textContent='×';x.title='Quitar este filtro';x.onclick=async function(ev){ev.stopPropagation();if(await confirmar('¿Quitar el filtro «'+f.n+'»?')){const a=load();a.splice(i-PRE.length,1);save(a);pintar()}};c.appendChild(x)}box.appendChild(c)});
+const add=document.createElement('span');add.className='fchip fadd';add.textContent='＋ Guardar filtro actual';add.onclick=async function(){const q=(document.getElementById('vq')||{}).value||'',e=(document.getElementById('ve')||{}).value||'';if(!q&&!e){toast('Primero elija un estado o escriba una búsqueda para guardar.');return}const n=await pedir('Nombre para este filtro:',q?q.slice(0,24):((document.getElementById('ve').selectedOptions[0]||{}).text||'Mi filtro'));if(!n||!n.trim())return;const a=load();a.push({n:n.trim().slice(0,30),q:q,e:e});save(a);pintar();toast('Filtro guardado',true)};box.appendChild(add)}
+function put(){if(window._modAct!=='ventanilla'||document.getElementById('vfs'))return;const s=document.getElementById('vs');if(!s||!s.parentNode)return;const d=document.createElement('div');d.id='vfs';s.parentNode.insertBefore(d,s);pintar()}
+let tm=null;function go2(){new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(put,200)}).observe(document.body,{childList:true,subtree:true})}
+if(document.body)go2();else document.addEventListener('DOMContentLoaded',go2);
+})();
 function venceInfo(r){
   if(!r.fecha_vencimiento||r.estado==="RESUELTO"||r.estado==="CANCELADO_USUARIO")return "—";
   const dias=Math.ceil((new Date(r.fecha_vencimiento+"T12:00:00")-new Date())/864e5);
@@ -789,7 +804,7 @@ async function importarRad(file){
     $("vs").textContent="Importando…";
     for(let i=0;i<buenas.length;i++){
       const r=buenas[i];const rad=String(r.radicado||r.numero_radicado||"").trim()||yy+String(base+i).slice(-7);if(EXIST.has(sanId(rad))){err.push("Fila "+(i+2)+": el radicado "+rad+" ya existe (se omitió)");continue}
-      try{await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:hoy,fecha_registro_app:ahora(),fecha_vencimiento:venc,remitente:r.remitente.toUpperCase(),cedula:r.cedula,telefono:r.telefono||"",email:r.email||"",direccion:(r.direccion||"").toUpperCase(),barrio:r.barrio||"",asunto:r.asunto||"",proceso_destino:r.proceso_destino||"Estratificación",estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Importado desde Excel (web)"}],fotos_visita:{},extra:{importado_excel:true}});EXIST.add(sanId(rad));ok++}
+      try{await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:hoy,fecha_registro_app:ahora(),fecha_vencimiento:venc,remitente:r.remitente.toUpperCase(),cedula:r.cedula,telefono:r.telefono||"",email:r.email||"",direccion:(r.direccion||"").toUpperCase(),barrio:r.barrio||"",asunto:r.asunto||"",proceso_destino:r.proceso_destino||"Estratificación",estado:"PENDIENTE",pdf_entrada:"",pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:nowCO(),accion:"RADICADO",usuario:USER.username,detalle:"Importado desde Excel (web)"}],fotos_visita:{},extra:{importado_excel:true}});EXIST.add(sanId(rad));ok++}
       catch(e){err.push("Fila "+(i+2)+": "+String(e.message).slice(0,60))}
       $("vs").textContent="Importando… "+(i+1)+" / "+buenas.length;
     }
@@ -912,7 +927,7 @@ async function flujoCert(id,paso){
   try{await auditar(r,T[1],T[2],{estado:T[0],...T[3]});closeModal();toast("Estado actualizado: "+T[0],true);refrescar()}catch(e){alert("No se pudo guardar: "+e.message)}
 }
 async function auditar(r,accion,detalle,cols){
-  const aud=[...(r.auditoria||[]),{ts:new Date().toISOString(),accion,usuario:USER.username,detalle}];
+  const aud=[...(r.auditoria||[]),{ts:nowCO(),accion,usuario:USER.username,detalle}];
   await escribir("radicados","update",r.id,{...cols,auditoria:aud});
 }
 async function asignarVis(id){
@@ -948,7 +963,7 @@ function nuevoRad(){
       const f=$("nf").value;if(!f||f>hoyL()){toast("La fecha de radicación no puede estar vacía ni ser futura");$("nb").disabled=false;$("nb").textContent="Guardar radicado";return}
       let pdfE="";const nf0=$("npdf").files[0];
       if(nf0){$("nb").textContent="Subiendo PDF…";pdfE=await subirCloudinary(nf0,"caudi/radicados/entradas/"+sanId(rad),"entrada")}
-      await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),barrio:$("nba").value.trim(),estado:"PENDIENTE",pdf_entrada:pdfE,pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:new Date().toISOString(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
+      await escribir("radicados","upsert",sanId(rad),{id:sanId(rad),numero_radicado:rad,fecha_radicacion_fisica:f,fecha_registro_app:ahora(),fecha_vencimiento:sumarHab(f,15),remitente:rem,cedula:$("nc").value.trim(),proceso_destino:$("np").value,responsable:$("nre").value.trim(),asunto:$("na").value,telefono:$("nt").value.trim(),telefono2:$("nt2").value.trim(),email:$("ne").value.trim(),direccion:$("nd").value.trim().toUpperCase(),barrio:$("nba").value.trim(),estado:"PENDIENTE",pdf_entrada:pdfE,pdf_respuesta:"",registrado_por:USER.username,auditoria:[{ts:nowCO(),accion:"RADICADO",usuario:USER.username,detalle:"Registrado por "+USER.username+" (web)"}],fotos_visita:{},extra:{}});
       closeModal();refrescar();
     }catch(e){$("nerr").textContent="No se pudo guardar: "+e.message;$("nb").disabled=false;$("nb").textContent="Guardar radicado"}
   };
@@ -1099,7 +1114,7 @@ async function ajRespaldo(box){
       XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(plano(pre)),"Predios");
       XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(((cfg.barrios||{}).lista||[]).map(b=>({Barrio:b}))),"Barrios");
       XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(((cfg.festivos||{}).lista||[]).map(f=>({Festivo:f}))),"Festivos");
-      XLSX.writeFile(wb,"respaldo_caudi_"+new Date().toISOString().slice(0,10)+".xlsx");
+      XLSX.writeFile(wb,"respaldo_caudi_"+nowCO().slice(0,10)+".xlsx");
       st("✅ Copia descargada: "+rad.length+" radicados, "+his.length+" certificados, "+pre.length+" predios.");
     }catch(e){st("Error: "+e.message)}
     $("rsb").disabled=false;
@@ -1567,7 +1582,7 @@ async function exportarDane(){
     }
     const aoa=[["predio","direccion","estrato","formulario"],...todos.map(r=>[r.predio,r.direccion||"",r.estrato==null?"":r.estrato,r.formulario||""])];
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Predios_Estratificados");
-    XLSX.writeFile(wb,"Predios_Estratificados_"+new Date().toISOString().slice(0,10)+".xlsx");
+    XLSX.writeFile(wb,"Predios_Estratificados_"+nowCO().slice(0,10)+".xlsx");
     st.textContent="✅ Exportados "+todos.length.toLocaleString("es-CO")+" predios.";
   }catch(e){st.textContent="Error: "+e.message}
 }
@@ -1600,7 +1615,7 @@ async function informeVisita(id){
   try{
     if(!window.PDFLib)throw new Error("No cargó el módulo de PDF; recargue la página");
     const {PDFDocument,StandardFonts,rgb}=PDFLib;const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.HelveticaBold),reg=await doc.embedFont(StandardFonts.Helvetica);
-    const fecha=(r.fecha_asignacion_visita||"").split(" ")[0]||new Date().toISOString().slice(0,10);
+    const fecha=(r.fecha_asignacion_visita||"").split(" ")[0]||nowCO().slice(0,10);
     const items=FOTOS_V.filter(([k])=>f[k]);let pag=null,y=0,cnt=0;
     const nuevaPag=()=>{pag=doc.addPage([595,842]);pag.drawText("Informe de visita — Radicado "+(r.numero_radicado||""),{x:40,y:805,size:13,font,color:rgb(.1,.2,.5)});pag.drawText("Fecha de visita: "+fecha+(r.visita_asignada_a?"   ·   Visitador: "+r.visita_asignada_a:""),{x:40,y:788,size:10,font:reg});y=770};
     for(const [k,n] of items){
